@@ -155,11 +155,11 @@ public class LimeLight {
         return a + (b - a) * (angle - lo);
     }
 
-    public boolean HiveGoingDown(double InitialTY){
+    public boolean HiveGoingDown(double InitialTY, float timeSeg){
 
         timerHIVE_DOWN = new ElapsedTime();
 
-        while (timerHIVE_DOWN.milliseconds() < 1100){}
+        while (timerHIVE_DOWN.milliseconds() < timeSeg*1000){}
 
         return Math.abs(Math.round(InitialTY) -
                 Math.round(limelight3A.getLatestResult().getTy())) > 4;
