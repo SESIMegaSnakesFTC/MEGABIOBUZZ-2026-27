@@ -1,29 +1,72 @@
 package org.firstinspires.ftc.teamcode.Mech.Turret;
 
 
-
 import com.pedropathing.math.Pose;
+
 import java.util.HashMap;
 import java.util.Map;
 
 
-
-
-
 public class HiveTracking {
 
-    public enum Alliance { RED, BLUE }
+    public enum Alliance {RED, BLUE}
 
     public enum StartPose {
 
-        RED_DOWN      (Alliance.RED,   56.0,   9.0,   90.0),
-        RED_UP        (Alliance.RED,   56.0, 132.5,  -90.0),
-        RED_PARK      (Alliance.RED, 15, 95, 0),
-        RED_MIDDLE    (Alliance.RED, 70.7, 117.7, 0),
-        BLUE_DOWN     (Alliance.BLUE,  82.0,   9.0,   90.0),
-        BLUE_UP       (Alliance.BLUE,  84.0, 132.5,  -90.0),
-        BLUE_PARK     (Alliance.BLUE, 130, 45.5, 180),
-        BLUE_MIDDLE   (Alliance.BLUE, 70.7, 23.5, 0);
+
+
+        //RED
+        RED_DOWN(Alliance.RED, 56.0, 8.0, 90.0),
+        RED_UP(Alliance.RED, 57.0, 137.5, 90.0),
+
+
+        //BLUE
+        BLUE_DOWN(Alliance.BLUE, 82.0, 8.0, 90.0),
+        BLUE_UP(Alliance.BLUE, 84.0, 137.5, 90.0),
+
+        //FOR AUTOPATH TeleOp || Autonomous
+
+
+        BLUE_PARK(Alliance.BLUE, 130, 45.5, 180),
+        BLUE_MIDDLE(Alliance.BLUE, 70.7, 23.5, 0),//DOWN
+        RED_PARK(Alliance.RED, 15, 95, 0),
+        RED_MIDDLE(Alliance.RED, 70.7, 117.7, 0),//UP
+
+
+        RED_GARDEN(Alliance.RED, 8.75, 8.48, 180),
+        RED_Ushoot(Alliance.RED, 56, 122, -90),
+        RED_Dshoot(Alliance.RED, 56, 13, 90),
+
+        //FLOWER
+        RED_MIDFflower(Alliance.RED, 22.5, 46.5, 180),
+        RED_MIDGflower(Alliance.RED, 12.5, 46.5, 180),
+        RED_UPFflower (Alliance.RED, 46.7, 118.5, 90),
+        RED_UPGflower (Alliance.RED, 46.7, 128.7, 90),
+
+        //==========================================
+
+        BLUE_GARDEN(Alliance.BLUE, 132.25, 132.52, 0),
+        BLUE_Ushoot(Alliance.BLUE, 83, 122, -90),
+        BLUE_Dshoot(Alliance.BLUE, 83, 13, 90),
+
+        //FLOWER
+        BLUE_MIDFflower (Alliance.BLUE, 118.7, 94.7, 0),
+        BLUE_MIDGflower (Alliance.BLUE, 128, 94.7, 0),
+        BLUE_DWNFflower (Alliance.BLUE, 94.5, 22.7, -90),
+        BLUE_DWNGflower (Alliance.BLUE, 94.5, 13, -90),
+
+
+
+        /*EXTRA
+
+        Four arena local's to verify if the robot rlly score's(a tip btw)
+        >>With Limelight<<
+        */
+        RED_LLdown (Alliance.BLUE, 22.7, 23, 37),
+        RED_LLup   (Alliance.BLUE, 22.7, 118.7, -37),
+        BLUE_LLup  (Alliance.BLUE, 118.7,118.7, -143),
+        BLUE_LLdown(Alliance.BLUE, 118.7, 23, 143);
+
 
         public final Alliance alliance;
         public final double x, y, headingDeg;
@@ -35,7 +78,7 @@ public class HiveTracking {
             this.headingDeg = headingDeg;
         }
 
-        /** Pose para passar no pimpas.setPose(...). O heading vai em radianos. */
+        // Pose para passar no pimpas.setPose(...). O heading vai em radianos.
         public Pose toPose() {
             return new Pose(x, y, Math.toRadians(headingDeg));
         }
@@ -43,16 +86,16 @@ public class HiveTracking {
 
     // ---------- Hives (X, Y) = PONTO DE MIRA (nao a posicao das tags) ----------
     // Confirmado: a boca fica ~3 in a frente do painel das tags (por isso Y difere do TAG_POS).
-    private static final double RED_DOWN_X = 58.0,  RED_DOWN_Y = 56.5;
-    private static final double RED_UP_X   = 58.0,  RED_UP_Y   = 82.0;
+    private static final double RED_DOWN_X = 58.0, RED_DOWN_Y = 56.5;
+    private static final double RED_UP_X = 58.0, RED_UP_Y = 82.0;
     private static final double BLUE_DOWN_X = 84.0, BLUE_DOWN_Y = 59.0;
-    private static final double BLUE_UP_X   = 84.0, BLUE_UP_Y   = 84.0;
+    private static final double BLUE_UP_X = 84.0, BLUE_UP_Y = 84.0;
 
     // ---------- IDs das AprilTags ----------
-    public static final int[] RED_DOWN_TAGS  = {30, 31, 32, 33};
-    public static final int[] RED_UP_TAGS    = {34, 35, 36, 37};
+    public static final int[] RED_DOWN_TAGS = {30, 31, 32, 33};
+    public static final int[] RED_UP_TAGS = {34, 35, 36, 37};
     public static final int[] BLUE_DOWN_TAGS = {38, 39, 40, 41};
-    public static final int[] BLUE_UP_TAGS   = {42, 43, 44, 45};
+    public static final int[] BLUE_UP_TAGS = {42, 43, 44, 45};
 
     // ---------- Posicao (X, Y) de cada AprilTag no campo ----------
     // Mesmo sistema de coordenadas das hives/Pinpoint (polegadas). Medir o CENTRO de cada tag.
@@ -60,6 +103,7 @@ public class HiveTracking {
     // da hive -> sem isso, ver a tag da esquerda puxa a mira para a esquerda e vice-versa.
     // Enquanto estiver NaN, a tag e comparada com o centro da hive (comportamento antigo).
     private static final Map<Integer, double[]> TAG_POS = new HashMap<>();
+
     static {
         // Medido com a Limelight (Tag Size 80,3 mm). Y = face das tags; X centralizado
         // na hive (tags simetricas na boca), mantendo o espacamento medido.
@@ -90,17 +134,23 @@ public class HiveTracking {
         TAG_POS.put(id, new double[]{x, y});
     }
 
-    /** true se a posicao da tag ja foi preenchida em TAG_POS. */
+    /**
+     * true se a posicao da tag ja foi preenchida em TAG_POS.
+     */
     public static boolean hasTagPosition(int id) {
         double[] p = TAG_POS.get(id);
         return p != null && !Double.isNaN(p[0]) && !Double.isNaN(p[1]);
     }
 
     // ---------- Ajustes ----------
-    /** Folga (polegadas) em volta da linha divisória, evita ficar trocando de lado. */
-    private static final double HYSTERESIS_IN = 3.0;
+    /**
+     * Folga (polegadas) em volta da linha divisória, evita ficar trocando de lado.
+     */
+    private static final double HYSTERESIS_IN = 4.0;
 
-    /** Onde a turret aponta quando o motor está em 0° (0 = para a frente do robô). */
+    /**
+     * Onde a turret aponta quando o motor está em 0° (0 = para a frente do robô).
+     */
     private static final double TURRET_ZERO_OFFSET_DEG = 0.0;
 
     /**
@@ -124,11 +174,15 @@ public class HiveTracking {
         this.alliance = start.alliance;
 
         if (alliance == Alliance.RED) {
-            hiveUpX = RED_UP_X;     hiveUpY = RED_UP_Y;
-            hiveDownX = RED_DOWN_X; hiveDownY = RED_DOWN_Y;
+            hiveUpX = RED_UP_X;
+            hiveUpY = RED_UP_Y;
+            hiveDownX = RED_DOWN_X;
+            hiveDownY = RED_DOWN_Y;
         } else {
-            hiveUpX = BLUE_UP_X;     hiveUpY = BLUE_UP_Y;
-            hiveDownX = BLUE_DOWN_X; hiveDownY = BLUE_DOWN_Y;
+            hiveUpX = BLUE_UP_X;
+            hiveUpY = BLUE_UP_Y;
+            hiveDownX = BLUE_DOWN_X;
+            hiveDownY = BLUE_DOWN_Y;
         }
 
         // Linha divisória = ponto médio (em Y) entre as duas hives da aliança
@@ -136,7 +190,9 @@ public class HiveTracking {
         sideUp = start.y > divisorY;
     }
 
-    /** Chame todo loop com a posição do Pinpoint. Retorna o SideToTrack (true = cima). */
+    /**
+     * Chame todo loop com a posição do Pinpoint. Retorna o SideToTrack (true = cima).
+     */
     public boolean update(double x, double y) {
         if (sideUp) {
             if (y < divisorY - HYSTERESIS_IN) sideUp = false;
@@ -146,12 +202,25 @@ public class HiveTracking {
         return sideUp;
     }
 
-    public boolean isSideUp() { return sideUp; }
-    public Alliance getAlliance() { return alliance; }
-    public double getHiveX() { return sideUp ? hiveUpX : hiveDownX; }
-    public double getHiveY() { return sideUp ? hiveUpY : hiveDownY; }
+    public boolean isSideUp() {
+        return sideUp;
+    }
 
-    /** IDs das AprilTags da hive que está sendo rastreada agora. */
+    public Alliance getAlliance() {
+        return alliance;
+    }
+
+    public double getHiveX() {
+        return sideUp ? hiveUpX : hiveDownX;
+    }
+
+    public double getHiveY() {
+        return sideUp ? hiveUpY : hiveDownY;
+    }
+
+    /**
+     * IDs das AprilTags da hive que está sendo rastreada agora.
+     */
     public int[] getTagIds() {
         if (alliance == Alliance.RED) return sideUp ? RED_UP_TAGS : RED_DOWN_TAGS;
         return sideUp ? BLUE_UP_TAGS : BLUE_DOWN_TAGS;
@@ -162,7 +231,9 @@ public class HiveTracking {
         return false;
     }
 
-    /** Posicao (x, y) do EIXO da turret no campo, a partir da pose do robo. */
+    /**
+     * Posicao (x, y) do EIXO da turret no campo, a partir da pose do robo.
+     */
     public static double[] turretAxis(double x, double y, double headingFieldDeg) {
         double h = Math.toRadians(headingFieldDeg);
         return new double[]{
@@ -196,12 +267,16 @@ public class HiveTracking {
         return normalize180(paraPonto - headingFieldDeg - TURRET_ZERO_OFFSET_DEG);
     }
 
-    /** Distância (polegadas) do CENTRO do robô até a hive atual. */
+    /**
+     * Distância (polegadas) do CENTRO do robô até a hive atual.
+     */
     public double distanceToHive(double x, double y) {
         return Math.hypot(getHiveX() - x, getHiveY() - y);
     }
 
-    /** Distância (polegadas) do EIXO DA TURRET até a hive atual. Use esta para o shooter. */
+    /**
+     * Distância (polegadas) do EIXO DA TURRET até a hive atual. Use esta para o shooter.
+     */
     public double distanceFromTurretToHive(double x, double y, double headingFieldDeg) {
         double[] axis = turretAxis(x, y, headingFieldDeg);
         return Math.hypot(getHiveX() - axis[0], getHiveY() - axis[1]);
