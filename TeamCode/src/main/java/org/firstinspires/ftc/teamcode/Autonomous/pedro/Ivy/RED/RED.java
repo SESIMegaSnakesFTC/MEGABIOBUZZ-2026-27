@@ -3,12 +3,13 @@ package org.firstinspires.ftc.teamcode.Autonomous.pedro.Ivy.RED;
 import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.commands.Commands.*;
 import static com.pedropathing.ivy.groups.Groups.*;
-import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 
 import com.pedropathing.follower.Follower;
 import com.pedropathing.ivy.Command;
 import com.pedropathing.ivy.Scheduler;
 import com.qualcomm.hardware.limelightvision.LLResult;
+
+import org.firstinspires.ftc.teamcode.Autonomous.pedro.AutoPathTeleOp;
 import org.firstinspires.ftc.teamcode.Mech.ValuesToShoot;
 import com.pedropathing.revhub.localizers.PinpointLocalizer;
 import com.qualcomm.hardware.lynx.LynxModule;
@@ -46,12 +47,12 @@ class REDPath {
 
 
     //CONSTANT
-    public final Pose start = poseFactory.of(57.8474, 8.5, 90);
-    private final Pose path1 = poseFactory.of(8.727, 8.48, 180);
+    public final Pose start = poseFactory.of(57.85, 8.5, 180);
+    private final Pose path1 = poseFactory.of(8.75, 8.48, 180);
     private final Pose point2 = poseFactory.of(34, 21, 180);
 
 
-    //DEFINED BY LIMELIGHT
+
 
     
 
@@ -123,6 +124,10 @@ public class RED extends OpMode {
     private long lastMsVolt = 0;
 
 
+    //THE MOST POWERFULLY  ClASS
+    private AutoPathTeleOp autoPathTeleOp;
+
+
     @Override
     public void init(){
 
@@ -135,6 +140,8 @@ public class RED extends OpMode {
         follower = Constants.create(hardwareMap);
         follower.setPose(paths.start);
         follower.update();
+
+        autoPathTeleOp = new AutoPathTeleOp(follower);
 
         vs = hardwareMap.voltageSensor.iterator().hasNext()
                 ? hardwareMap.voltageSensor.iterator().next()
@@ -165,6 +172,8 @@ public class RED extends OpMode {
 
         lastHead = Math.toDegrees(START_POSE.toPose().heading());
         headUnwrapped = lastHead;
+
+
     }
 
     @Override
@@ -173,27 +182,7 @@ public class RED extends OpMode {
         vision.reset();
         sensor.ResetBallCounter();
 
-        // Sequência: atira (path1 inteiro, fim do path3 e fim do path4)
-        // Shooter só fica ligado nos tiros e desliga no fim de cada um
-        schedule(sequential(
-                instant(() -> { Shooting = true; Feeding = true; }),
-                follow(follower, paths.path1()),
-                fimTiro(),
-                parallel(                                  // rampa abre 1 s depois do início do path2
-                        follow(follower, paths.path2()),
-                        sequential(waitMs(1000), instant(() -> rampOpen = true))
-                ),
-                instant(() -> Shooting = true),            // acelera durante o path3
-                //follow(follower, paths.path3()),
-                corrigirPose(),
-                atirar(2500),
-                instant(() -> { Shooting = true; rampOpen = false; }),   // acelera e fecha a rampa no path4
-                //follow(follower, paths.path4()),
-                corrigirPose(),
-                atirar(1000),
-                //follow(follower, paths.path5()),
-                instant(() -> { Tracking = false; finalPose = follower.pose(); })
-        ));
+        schedule();
     }
 
     @Override
@@ -301,6 +290,9 @@ public class RED extends OpMode {
         double newHood  = ValuesToShoot.servoPosition(distance);
         if (!Double.isNaN(newMotor)) motorPotence = newMotor;
         if (!Double.isNaN(newHood))  targetHood = newHood;
+
+
+
 
         if (Tracking) hood.hoodAjust(targetHood, feeder.getHoodPos());
         else hood.stop();

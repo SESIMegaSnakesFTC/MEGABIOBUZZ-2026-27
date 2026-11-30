@@ -5,6 +5,7 @@ import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.LLStatus;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -13,6 +14,7 @@ import java.util.Map;
 
 public class LimeLight {
 
+    private ElapsedTime timerHIVE_DOWN;
 
     private final double heightLimelight = 25; //CM
     private final double inclinationLimelight = 55;//Graus
@@ -21,8 +23,7 @@ public class LimeLight {
 
     private static final Map<Integer, Double> SENO = new HashMap<>();
 
-    // Bloco estático: roda uma única vez, quando a classe é carregada pela JVM,
-    // antes de qualquer uso do mapa. Aqui é onde preenchemos todos os valores.
+
     static {
         SENO.put(45, 0.707);
         SENO.put(46, 0.719);
@@ -152,5 +153,15 @@ public class LimeLight {
         if (a == null || b == null) return Math.sin(Math.toRadians(angle));
 
         return a + (b - a) * (angle - lo);
+    }
+
+    public boolean HiveGoingDown(double InitialTY){
+
+        timerHIVE_DOWN = new ElapsedTime();
+
+        while (timerHIVE_DOWN.milliseconds() < 1100){}
+
+        return Math.abs(Math.round(InitialTY) -
+                Math.round(limelight3A.getLatestResult().getTy())) > 4;
     }
 }

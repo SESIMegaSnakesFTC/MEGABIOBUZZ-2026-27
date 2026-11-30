@@ -23,10 +23,10 @@ public class Feeder {
     public void activate(boolean LB, boolean RB){
 
         if (RB){
-            feeder.setPower(0.8);
+            feeder.setPower(0.65);
         }
         else if (LB){
-            feeder.setPower(-0.8);
+            feeder.setPower(-0.65);
         }
 
         else feeder.setPower(0);

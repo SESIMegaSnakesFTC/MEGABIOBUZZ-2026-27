@@ -36,7 +36,9 @@ Nada disso foi compilado nem testado no robô.
 - A distância mudou com a correção de radianos. Pontos da `ValuesToShoot` medidos antes podem precisar de nova calibração. A maioria das entradas ainda é `NaN` (não medida).
 - O gate abre por **timer fixo de 1,5 s** depois de ligar o shooter (TeleOps da `main`), não por velocidade medida. Posições aberto/fechado ainda não testadas.
 - `HoodServo.MaxServoTICKS` ainda não foi medido. Posições do hood ainda não foram testadas.
-- Retângulo proibido do `AutoPath` (`X_MIN..Y_MAX`) é um chute, marcado `shortcut:`.
+- Retângulo proibido (`X_MIN..Y_MAX`, agora em `AutoRoute.java`) é um chute, marcado `shortcut:` / `MEDIR`.
+- `Regional`: `AutoPath` foi dividido. `AutoRoute` (rota Dijkstra, sem Follower), `AutoPathTeleOp` (botões + `HoldPosition`) e `AutoPathAuto.goTo(StartPose, timeoutSeg)` (Command Ivy para autônomo; 3º parâmetro `AutoPathAuto.Heading` = `FIXO`/`GIRA_NO_TRAJETO`/`GIRA_CEDO`; TeleOp continua com heading travado). Guia: `~/Documentos/guia_autopath.txt`.
+- Otimização de curvas em quinas do `AutoRoute`: Bézier ingênuo usando o corner como ponto de controle colide com o meio central (invade ~5"). Estudo matemático com duas soluções viáveis (Corner Fillet d=8" vs Ponto de Controle Externo Compensado) detalhado em `~/Documentos/calculos_curvas_pedro.txt`.
 - Tracking azul: sem field map azul e sem teste em campo.
 - A tabela `SENO` dá suavidade e previsibilidade, não ganho de velocidade. `Math.sin` seria igualmente rápido.
 

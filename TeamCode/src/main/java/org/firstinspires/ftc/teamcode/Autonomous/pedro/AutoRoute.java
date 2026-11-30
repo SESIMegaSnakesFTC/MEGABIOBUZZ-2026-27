@@ -4,7 +4,6 @@ import static com.pedropathing.api.Paths.line;
 import static com.pedropathing.api.Paths.path;
 
 import com.pedropathing.api.PoseFactory;
-import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
 
@@ -13,28 +12,17 @@ import org.firstinspires.ftc.teamcode.Mech.Turret.HiveTracking;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.UnaryOperator;
 
 /**
- * Leva robô da pose atual até um dos 8 locais fixos, no TeleOp.
- * Botão apertado -> menor rota pelos cantos sem cruzar o meio, heading travado no do clique.
- * Quem chama decide o override (stick).
+ * Cálculo de rota (sem Follower): menor caminho pelos cantos sem cruzar o meio.
+ * Usada por AutoPathTeleOp (botões) e AutoPathAuto (autônomo).
  */
-public class AutoPath {
+public final class AutoRoute {
 
-    private final Follower follower;
+    private AutoRoute() {}
+
     private static final PoseFactory p = PoseFactory.degrees();
-
-    // 8 locais. null = sem coordenada ainda, botão ignorado
-    private final Pose[] locais = {
-            HiveTracking.StartPose.RED_PARK.toPose(),  // L1
-            HiveTracking.StartPose.BLUE_PARK.toPose(), // L2
-            HiveTracking.StartPose.RED_MIDDLE.toPose(), // L3
-            HiveTracking.StartPose.BLUE_MIDDLE.toPose(), // L4
-            null, // L5
-            null, // L6
-            null, // L7
-            null  // L8
-    };
 
     // cantos da arena (contorna pela borda, evita o meio)
     private static final Pose[] CORNERS = {
@@ -44,7 +32,7 @@ public class AutoPath {
             p.of(117.5, 118, 0)   // superior direito
     };
 
-    // zona proibida no meio (estruturas + margem do robô)
+    // MEDIR: zona proibida no meio (estruturas + margem do robô), em polegadas
     // shortcut: retângulo chutado por dentro dos cantos, trocar pelas medidas reais
     static final double X_MIN = 30, X_MAX = 112, Y_MIN = 30, Y_MAX = 112;
 
@@ -53,36 +41,22 @@ public class AutoPath {
     private static final Pose BLUE_MID = HiveTracking.StartPose.BLUE_MIDDLE.toPose();
     static final double MARGEM_MID = 5; // polegadas
 
-    // estado anterior de cada botão (borda de subida)
-    private final boolean[] antes = new boolean[8];
-
-    public AutoPath(Follower follower) {
-        this.follower = follower;
+    /** TeleOp: path único atual -> destino (não para nos cantos), heading travado no da pose atual. */
+    public static Path caminho(Pose atual, Pose destino) {
+        return caminho(atual, destino, pa -> pa.constant(atual));
     }
 
-    public void GoToPosition(boolean b1, boolean b2, boolean b3, boolean b4,
-                             boolean b5, boolean b6, boolean b7, boolean b8) {
-        boolean[] agora = {b1, b2, b3, b4, b5, b6, b7, b8};
-        for (int i = 0; i < 8; i++) {
-            // só dispara no instante que aperta, não enquanto segura
-            if (agora[i] && !antes[i] && locais[i] != null) {
+    /** Igual ao de cima, mas quem chama escolhe como o heading muda (autônomo). */
+    public static Path caminho(Pose atual, Pose destino, UnaryOperator<Path> heading) {
+        // mid -> outro mid: reta direta por baixo da hive
+        boolean cruzaMid = (perto(atual, RED_MID) && perto(destino, BLUE_MID))
+                || (perto(atual, BLUE_MID) && perto(destino, RED_MID));
 
-                Pose atual = follower.pose();
+        List<Pose> r = cruzaMid ? new ArrayList<>(Arrays.asList(atual, destino)) : rota(atual, destino);
+        Path[] trechos = new Path[r.size() - 1];
+        for (int k = 0; k < trechos.length; k++) trechos[k] = line(r.get(k), r.get(k + 1));
 
-                // mid -> outro mid: reta direta por baixo da hive
-                boolean cruzaMid = (perto(atual, RED_MID) && perto(locais[i], BLUE_MID))
-                        || (perto(atual, BLUE_MID) && perto(locais[i], RED_MID));
-
-                List<Pose> r = cruzaMid ? new ArrayList<>(Arrays.asList(atual, locais[i])) : rota(atual, locais[i]);
-                Path[] trechos = new Path[r.size() - 1];
-
-                for (int k = 0; k < trechos.length; k++) trechos[k] = line(r.get(k), r.get(k + 1));
-
-                // tudo num path só: não para nos cantos
-                follower.follow(path(trechos).constant(atual));
-            }
-            antes[i] = agora[i];
-        }
+        return heading.apply(path(trechos));
     }
 
     /** Menor rota inicio -> (cantos) -> destino só com retas que não cruzam o meio (Dijkstra). */
@@ -118,7 +92,7 @@ public class AutoPath {
             feito[u] = true;
             for (int v = 0; v < n; v++) {
                 if (feito[v] || !livre(nos[u], nos[v])) continue;
-                double c = custo[u] + Math.hypot(nos[u].x() - nos[v].x(), nos[u].y() - nos[v].y());
+                double c = custo[u] + dist(nos[u], nos[v]);
                 if (c < custo[v]) { custo[v] = c; veio[v] = u; }
             }
         }
@@ -149,22 +123,10 @@ public class AutoPath {
         }
         return t0 > t1;
     }
-    public void HoldPosition(Follower follower, Pose currentPos, double Xtarget, double Ytarget, double X, double Y){
 
-
-        // longe em QUALQUER eixo: volta por path (só cria um, não recria todo loop)
-        if (Math.abs(Xtarget-X) > 3 || Math.abs(Ytarget-Y) > 3){
-            if (!follower.following()) follower.follow(pathzika(currentPos, follower));
-        }
-        else {
-            follower.hold(currentPos);
-        }
-
-    }
-
-    private Path pathzika(Pose pose, Follower follower){
-        // heading constante = o da pose travada; sem isso o Pedro lança "path has no heading"
-        return line(follower.pose(), pose).constant(pose);
+    /** Já está no local (< 1 in): trecho de comprimento zero quebraria o path. */
+    static boolean chegou(Pose a, Pose b) {
+        return dist(a, b) < 1;
     }
 
     private static double dist(Pose a, Pose b) {

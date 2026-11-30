@@ -7,7 +7,7 @@ import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
-import org.firstinspires.ftc.teamcode.Autonomous.pedro.AutoPath;
+import org.firstinspires.ftc.teamcode.Autonomous.pedro.AutoPathTeleOp;
 import org.firstinspires.ftc.teamcode.Autonomous.pedro.Constants;
 import org.firstinspires.ftc.teamcode.Mech.Color_Sensor;
 import org.firstinspires.ftc.teamcode.Mech.Feeder;
@@ -26,8 +26,8 @@ public class RedTele extends LinearOpMode {
     Follower follower;
     Feeder   feeder = new Feeder();
     RightRampServo Rightramp  = new RightRampServo();
-    LeftRampServo  Leftramp   = new LeftRampServo();
-    AutoPath autoPath;
+    LeftRampServo Leftramp   = new LeftRampServo();
+    AutoPathTeleOp autoPathTeleOp;
     TurnOn_TurnOff button = new TurnOn_TurnOff();
     RGB_Indicator indicator = new RGB_Indicator();
     Color_Sensor sensor = new Color_Sensor();
@@ -68,7 +68,7 @@ public class RedTele extends LinearOpMode {
         follower.manual(0,0,0);
         follower.update();
 
-        autoPath = new AutoPath(follower);
+        autoPathTeleOp = new AutoPathTeleOp(follower);
         FieldCentric fieldCentric = new FieldCentric(follower);
         fieldCentric.resetHeading();
 
@@ -119,11 +119,11 @@ public class RedTele extends LinearOpMode {
                 DrivePowers p = Mode ? fieldCentric.powers(x, y, rx) : new DrivePowers(y, x, rx);
                 follower.manual(p);
             }
-            else if (Hold && holdPos != null) autoPath.HoldPosition(follower, holdPos, holdX, holdY, pose.x(), pose.y());
+            else if (Hold && holdPos != null) autoPathTeleOp.HoldPosition(follower, holdPos, holdX, holdY, pose.x(), pose.y());
 
             else if (!PosPressed && !follower.following()) follower.manual(0,0,0);
 
-            else autoPath.GoToPosition(false, gamepad1.dpad_right,
+            else autoPathTeleOp.GoToPosition(false, gamepad1.dpad_right,
                         gamepad1.dpad_down, gamepad1.dpad_up,
                         false, false, false, false );
 
@@ -169,5 +169,4 @@ public class RedTele extends LinearOpMode {
         Rightramp.Position(FLOWER_DOWN);
         Leftramp.Position(FLOWER_DOWN);
     }
-
 }
