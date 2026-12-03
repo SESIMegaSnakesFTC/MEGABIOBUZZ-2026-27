@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.Mech;
+package org.firstinspires.ftc.teamcode.Mech.MainMech;
 
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
@@ -154,14 +154,7 @@ public class LimeLight {
 
         return a + (b - a) * (angle - lo);
     }
-
-    public boolean HiveGoingDown(double InitialTY, float timeSeg){
-
-        timerHIVE_DOWN = new ElapsedTime();
-
-        while (timerHIVE_DOWN.milliseconds() < timeSeg*1000){}
-
-        return Math.abs(Math.round(InitialTY) -
-                Math.round(limelight3A.getLatestResult().getTy())) > 4;
+    public double getTY(){
+        return limelight3A.getLatestResult().getTy();
     }
 }

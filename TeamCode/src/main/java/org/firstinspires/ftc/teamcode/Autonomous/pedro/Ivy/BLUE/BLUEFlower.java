@@ -3,67 +3,39 @@ package org.firstinspires.ftc.teamcode.Autonomous.pedro.Ivy.BLUE;
 import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.commands.Commands.*;
 import static com.pedropathing.ivy.groups.Groups.*;
-import static com.pedropathing.ivy.pedro.PedroCommands.follow;
-
 import com.pedropathing.follower.Follower;
 import com.pedropathing.ivy.Command;
 import com.pedropathing.ivy.Scheduler;
 import com.qualcomm.hardware.limelightvision.LLResult;
+
+import org.firstinspires.ftc.teamcode.Autonomous.pedro.AutoPathAuto;
 import org.firstinspires.ftc.teamcode.Mech.ValuesToShoot;
 import com.pedropathing.revhub.localizers.PinpointLocalizer;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
-
 import org.firstinspires.ftc.teamcode.Autonomous.pedro.Constants;
 import org.firstinspires.ftc.teamcode.Mech.Color_Sensor;
-import org.firstinspires.ftc.teamcode.Mech.Feeder;
+import org.firstinspires.ftc.teamcode.Mech.MainMech.Feeder;
 import org.firstinspires.ftc.teamcode.Mech.Led.RGB_Indicator;
-import org.firstinspires.ftc.teamcode.Mech.LimeLight;
-import org.firstinspires.ftc.teamcode.Mech.MidTake;
+import org.firstinspires.ftc.teamcode.Mech.MainMech.LimeLight;
+import org.firstinspires.ftc.teamcode.Mech.MainMech.MidTake;
 import org.firstinspires.ftc.teamcode.Mech.Servos.GateServo;
 import org.firstinspires.ftc.teamcode.Mech.Servos.HoodServo;
+import org.firstinspires.ftc.teamcode.Mech.Servos.LeftRampServo;
 import org.firstinspires.ftc.teamcode.Mech.Servos.RightRampServo;
-import org.firstinspires.ftc.teamcode.Mech.Shooter;
+import org.firstinspires.ftc.teamcode.Mech.MainMech.Shooter;
 import org.firstinspires.ftc.teamcode.Mech.Turret.HiveTracking;
 import org.firstinspires.ftc.teamcode.Mech.Turret.TurretController;
 import org.firstinspires.ftc.teamcode.Mech.Turret.TurretTracking;
 import org.firstinspires.ftc.teamcode.Mech.Turret.VisionPoseCorrector;
-
-import com.pedropathing.api.Paths;
-
-import com.pedropathing.api.PoseFactory;
 import com.pedropathing.math.Pose;
-import com.pedropathing.paths.Path;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
-class BLUEFlowerPath {
 
-    private final PoseFactory poseFactory = PoseFactory.degrees().mirrorX(72).mirrorY(72);
-    public final Pose start = poseFactory.of(62.0, 136, 90);
-    private final Pose path1 = poseFactory.of(46.3117, 126.764, 90);
-    private final Pose path1Control1 = poseFactory.of(59.4095, 100.2904, 0);
-    private final Pose point2 = poseFactory.of(46.2068, 131.6075, 90);
-    private final Pose point3 = poseFactory.of(9.3136, 115.6329, 90);
-    private final Pose point3Control1 = poseFactory.of(48.6901, 106.8474, 0);
-    private final Pose point3Control2 = poseFactory.of(29.7837, 118.8102, 0);
-    private final Pose point3Control3 = poseFactory.of(8.3551, 114.771, 0);
-
-    public Path path1() {
-        return Paths.curve(start, path1Control1, path1).constant(path1);
-    }
-
-    public Path path2() {
-        return Paths.line(path1, point2).constant(point2);
-    }
-
-    public Path path3() {
-        return Paths.curve(point2, point3Control1, point3Control2, point3Control3, point3).constant(point3);
-    }
-}
 
 
 @Disabled
@@ -72,6 +44,7 @@ public class BLUEFlower extends OpMode {
 
 
     public static Pose finalPose;
+    public static double finalDegTurret;
 
     //TURRET ADJUST -> Has to be equals to first path localization
     private static final HiveTracking.StartPose START_POSE = HiveTracking.StartPose.BLUE_DOWN;
@@ -82,17 +55,18 @@ public class BLUEFlower extends OpMode {
     private final float TIME_GATE = 1f;
 
     private Follower follower;
-    private final BLUEFlowerPath paths = new BLUEFlowerPath();
+
 
     //MECH
-    private RightRampServo ramp  = new RightRampServo();
-    private Feeder feeder   = new Feeder();
-    private MidTake midTake = new MidTake();
-    private GateServo gate  = new GateServo();
-    private HoodServo hood  = new HoodServo();
-    private RGB_Indicator indicator = new RGB_Indicator();
-    private Color_Sensor sensor = new Color_Sensor();
-    private LimeLight limeLight = new LimeLight();
+    private final RightRampServo Rightramp  = new RightRampServo();
+    private final LeftRampServo  Leftramp   = new LeftRampServo();
+    private final Feeder feeder   = new Feeder();
+    private final MidTake midTake = new MidTake();
+    private final GateServo gate  = new GateServo();
+    private final HoodServo hood  = new HoodServo();
+    private final RGB_Indicator indicator = new RGB_Indicator();
+    private final Color_Sensor sensor = new Color_Sensor();
+    private final LimeLight limeLight = new LimeLight();
 
 
     private Shooter shooter = new Shooter();
@@ -109,19 +83,26 @@ public class BLUEFlower extends OpMode {
 
     //STATUS
 
+    private boolean OpenRamp = false;
     private boolean Tracking = true;
     private boolean Feeding  = false;
     private boolean Shooting = false;
-    private ElapsedTime timer = new ElapsedTime();
+    private final ElapsedTime timer = new ElapsedTime();
+    private LLResult ll;
+    private ElapsedTime timeSeeTag = new ElapsedTime();
 
     private double lastHead, headUnwrapped;
     private double voltage = 12.2;
-    private boolean rampOpen = false;
     private boolean correcting = false, corrected = false;
     private final ElapsedTime corrTimer = new ElapsedTime();
     private double motorPotence = 0;
     private double targetHood = Double.NaN;
     private long lastMsVolt = 0;
+
+    //THE MOST POWERFULLY ClASS
+    //Ngl dont need the pedro visualizer
+    private AutoPathAuto autoPathAuto;
+
 
 
     @Override
@@ -134,8 +115,10 @@ public class BLUEFlower extends OpMode {
         Scheduler.reset();
 
         follower = Constants.create(hardwareMap);
-        //follower.setPose(paths.start);
+        follower.setPose(START_POSE.toPose());   // START_POSE tem que ser igual ao inicio do path1
         follower.update();
+
+        autoPathAuto = new AutoPathAuto(follower);
 
         vs = hardwareMap.voltageSensor.iterator().hasNext()
                 ? hardwareMap.voltageSensor.iterator().next()
@@ -146,14 +129,15 @@ public class BLUEFlower extends OpMode {
         //TURRET
 
         hive = new HiveTracking(START_POSE);
-        turret = new TurretController(hardwareMap.get(DcMotorEx.class, "turretMotor"));
+        turret = new TurretController(hardwareMap.get(DcMotorEx.class, "turret"));
         tracker = new TurretTracking(turret);
         vision = new VisionPoseCorrector((PinpointLocalizer) follower.localizer);
         shooter = new Shooter(vs);
 
         feeder.init(hardwareMap);
         midTake.init(hardwareMap);
-        ramp.init(hardwareMap);
+        Leftramp.init(hardwareMap);
+        Rightramp.init(hardwareMap);
         hood.init(hardwareMap);
         gate.init(hardwareMap);
         shooter.init(hardwareMap);
@@ -174,22 +158,34 @@ public class BLUEFlower extends OpMode {
         vision.reset();
         sensor.ResetBallCounter();
 
-        // Sequência: atira (path1 inteiro, fim do path3 e fim do path4)
-        // Shooter só fica ligado nos tiros e desliga no fim de cada um
-        schedule(sequential(
-                instant(() -> { Shooting = true; Feeding = true; }),
-                follow(follower, paths.path1()),
-                fimTiro(),
-                parallel(                                  // rampa abre 1 s depois do início do path2
-                        follow(follower, paths.path2()),
-                        sequential(waitMs(1000), instant(() -> rampOpen = true))
-                ),
-                instant(() -> Shooting = true),            // acelera durante o path3
-                follow(follower, paths.path3()),
-                corrigirPose(),
-                atirar(2500)
 
-        ));
+        schedule(
+                sequential(
+
+                        autoPathAuto.goTo(
+                                HiveTracking.StartPose.BLUE_DWNFflower,
+                                5, AutoPathAuto.Heading.FIXO),
+
+                        parallel(
+                                autoPathAuto.goTo(
+                                        HiveTracking.StartPose.BLUE_DWNGflower,
+                                        5, AutoPathAuto.Heading.GIRA_CEDO),
+                                instant(this::OpenArmFlower)
+                        ),
+                        waitUntil(this::SeeingTag),
+                        atirar(3000),
+                        parallel(
+                                instant(this::CloseArmFlower),
+                                autoPathAuto.goTo(
+                                        HiveTracking.StartPose.BLUE_DWNFflower,
+                                        5, AutoPathAuto.Heading.FIXO)
+                        ),
+                        autoPathAuto.goTo(HiveTracking.StartPose.BLUE_PARK,
+                                5, AutoPathAuto.Heading.FIXO)
+
+
+                )
+        );
     }
 
     @Override
@@ -202,22 +198,40 @@ public class BLUEFlower extends OpMode {
 
     @Override
     public void stop(){
-        finalPose = follower.pose();   // para a TeleOp pegar a pose final
+        CloseArmFlower();
+        finalPose = follower.pose();// taking the final position for teleop
+        finalDegTurret = turret.angleDeg;
         limeLight.TurnOFF();
         hood.stop();
         turret.enabled = false;
         turret.manualPower = 0;
         turret.update(0, voltage);
+        Tracking = false;
     }
 
 
     // ---------- Comandos ----------
 
+    private boolean SeeingTag(){ //NO TIMEOUT
+        return ll != null && ll.isValid();
+    }
+    private Command SeeingTag(double timeSeconds){ //WITH TIMEOUT
+        return sequential(
+                instant(timeSeeTag::reset),
+                waitUntil(() -> SeeingTag() || timeSeeTag.seconds() > timeSeconds)
+        );
+    }
+    private void OpenArmFlower(){
+        OpenRamp = true;
+    }
+    private void CloseArmFlower(){
+        OpenRamp = false;
+    }
     /** Espera o gate, alimenta por "ms" e encerra o tiro. */
     private Command atirar(double ms){
         return sequential(
+                instant(() -> {Shooting = true; Feeding = true;}),
                 waitUntil(this::gateOpen),
-                instant(() -> Feeding = true),
                 waitMs(ms),
                 fimTiro()
         );
@@ -265,7 +279,7 @@ public class BLUEFlower extends OpMode {
         }
 
         limeLight.setSide(red, hive.isSideUp());
-        LLResult ll = limeLight.getResult();
+        ll = limeLight.getResult();
 
         // Correção de pose com Limelight
         if (vision.update(ll, x, y, head, turret.angleDeg, vision.getTurnDegPerSec(), CORRECT_ODO && correcting)) {
@@ -306,7 +320,7 @@ public class BLUEFlower extends OpMode {
         shooter.Activate(Shooting, motorPotence);
         midTake.spin(false, Shooting);
         gate.ShooterIsWorking(gateOpen());
-        ramp.Position(rampOpen);
+        Rightramp.Position(OpenRamp);
         feeder.activate(Feeding && gateOpen(), false);   // só alimenta com o gate aberto
 
         // Contador de bolas -> cor do indicador

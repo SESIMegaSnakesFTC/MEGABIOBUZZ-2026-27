@@ -62,10 +62,10 @@ public class HiveTracking {
         Four arena local's to verify if the robot rlly score's(a tip btw)
         >>With Limelight<<
         */
-        RED_LLdown (Alliance.BLUE, 22.7, 23, 37),
-        RED_LLup   (Alliance.BLUE, 22.7, 118.7, -37),
-        BLUE_LLup  (Alliance.BLUE, 118.7,118.7, -143),
-        BLUE_LLdown(Alliance.BLUE, 118.7, 23, 143);
+        RED_LLdown (Alliance.RED, 22.7, 23, -90),
+        RED_LLup   (Alliance.RED, 22.7, 118.7, 90),
+        BLUE_LLup  (Alliance.BLUE, 118.7,118.7, -90),
+        BLUE_LLdown(Alliance.BLUE, 118.7, 23, 90);
 
 
         public final Alliance alliance;

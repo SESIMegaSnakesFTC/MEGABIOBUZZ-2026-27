@@ -3,7 +3,7 @@ package org.firstinspires.ftc.teamcode.Mech.Servos.ToTurret;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
-import org.firstinspires.ftc.teamcode.Mech.LimeLight;
+import org.firstinspires.ftc.teamcode.Mech.MainMech.LimeLight;
 import org.firstinspires.ftc.teamcode.Mech.TurnOn_TurnOff;
 
 @TeleOp(name = "TrackingServo", group = "TeleOp")

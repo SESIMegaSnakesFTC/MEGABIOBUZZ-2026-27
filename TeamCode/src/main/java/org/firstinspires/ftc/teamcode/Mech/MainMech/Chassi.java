@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.Mech;
+package org.firstinspires.ftc.teamcode.Mech.MainMech;
 
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;

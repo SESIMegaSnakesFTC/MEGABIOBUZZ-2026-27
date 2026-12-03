@@ -18,7 +18,7 @@ public class TurretConfig {
 
     // ---------- Limites e zona morta ----------
 
-    public static double minDeg = -400, maxDeg = 400;
+    public static double minDeg = -440, maxDeg = 440;
 
     // 1 tick do encoder = ~0.68 graus; zona morta menor que isso faz a turret ficar "cacando"
     public static double deadbandDeg = 1.0;

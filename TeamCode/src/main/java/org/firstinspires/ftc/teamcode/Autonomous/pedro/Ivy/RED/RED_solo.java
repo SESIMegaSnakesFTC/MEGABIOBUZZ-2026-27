@@ -3,75 +3,56 @@ package org.firstinspires.ftc.teamcode.Autonomous.pedro.Ivy.RED;
 import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.commands.Commands.*;
 import static com.pedropathing.ivy.groups.Groups.*;
-
 import com.pedropathing.follower.Follower;
 import com.pedropathing.ivy.Command;
 import com.pedropathing.ivy.Scheduler;
 import com.qualcomm.hardware.limelightvision.LLResult;
-
-import org.firstinspires.ftc.teamcode.Autonomous.pedro.AutoPathTeleOp;
+import org.firstinspires.ftc.teamcode.Autonomous.pedro.AutoPathAuto;
+import org.firstinspires.ftc.teamcode.Mech.Servos.LeftRampServo;
 import org.firstinspires.ftc.teamcode.Mech.ValuesToShoot;
 import com.pedropathing.revhub.localizers.PinpointLocalizer;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
-
 import org.firstinspires.ftc.teamcode.Autonomous.pedro.Constants;
 import org.firstinspires.ftc.teamcode.Mech.Color_Sensor;
-import org.firstinspires.ftc.teamcode.Mech.Feeder;
+import org.firstinspires.ftc.teamcode.Mech.MainMech.Feeder;
 import org.firstinspires.ftc.teamcode.Mech.Led.RGB_Indicator;
-import org.firstinspires.ftc.teamcode.Mech.LimeLight;
-import org.firstinspires.ftc.teamcode.Mech.MidTake;
+import org.firstinspires.ftc.teamcode.Mech.MainMech.LimeLight;
+import org.firstinspires.ftc.teamcode.Mech.MainMech.MidTake;
 import org.firstinspires.ftc.teamcode.Mech.Servos.GateServo;
 import org.firstinspires.ftc.teamcode.Mech.Servos.HoodServo;
 import org.firstinspires.ftc.teamcode.Mech.Servos.RightRampServo;
-import org.firstinspires.ftc.teamcode.Mech.Shooter;
+import org.firstinspires.ftc.teamcode.Mech.MainMech.Shooter;
 import org.firstinspires.ftc.teamcode.Mech.Turret.HiveTracking;
 import org.firstinspires.ftc.teamcode.Mech.Turret.TurretController;
 import org.firstinspires.ftc.teamcode.Mech.Turret.TurretTracking;
 import org.firstinspires.ftc.teamcode.Mech.Turret.VisionPoseCorrector;
-
-import com.pedropathing.api.Paths;
-
-import com.pedropathing.api.PoseFactory;
 import com.pedropathing.math.Pose;
-import com.pedropathing.paths.Path;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
-class REDPath {
-
-    private final PoseFactory poseFactory = PoseFactory.degrees();
-
-
-    //CONSTANT
-    public final Pose start = poseFactory.of(57.85, 8.5, 180);
-    private final Pose path1 = poseFactory.of(8.75, 8.48, 180);
-    private final Pose point2 = poseFactory.of(34, 21, 180);
-
-
-
-
-    
-
-    public Path path1() {
-        return Paths.line(start, path1).constant(path1);
-    }
-
-    public Path path2() {
-        return Paths.line(path1, point2).constant(point2);
-    }
-}
 
 
 @Disabled
 @Autonomous(name = "AutoRED", group = "Autonomous")
-public class RED extends OpMode {
+public class RED_solo extends OpMode {
+
+    /*
+     * TODO (Revisão Agy):
+     * 1. Corrigir deadlock em atirar(): ligar Shooting = true ANTES de waitUntil(this::gateOpen).
+     * 2. Envolver os comandos do schedule() em sequential(...) se RED_LLdown for após o garden.
+     * 3. Corrigir timeouts de 5ms e 3ms em goTo() para 5000ms e 3000ms (linhas 179, 189, 236).
+     * 4. Remover Rightramp.Position(rampOpen) do updateMech() ou atualizar rampOpen em Open/CloseArmFlower().
+     * 5. Remover @Disabled quando for testar no robô.
+     */
 
 
+    //Position's for TeleOp
     public static Pose finalPose;
+    public static double finalDegTurret;
 
     //TURRET ADJUST -> Has to be equals to first path localization
     private static final HiveTracking.StartPose START_POSE = HiveTracking.StartPose.RED_DOWN;
@@ -79,20 +60,20 @@ public class RED extends OpMode {
     //SHOOTING
     private final boolean USING_LIMELIGHT = true;
     private boolean CORRECT_ODO = true;
-    private final float TIME_GATE = 0.7f;
+    private final float TIME_GATE = 0.5f;
 
     private Follower follower;
-    private final REDPath paths = new REDPath();
 
     //MECH
-    private RightRampServo ramp  = new RightRampServo();
-    private Feeder feeder   = new Feeder();
-    private MidTake midTake = new MidTake();
-    private GateServo gate  = new GateServo();
-    private HoodServo hood  = new HoodServo();
-    private RGB_Indicator indicator = new RGB_Indicator();
-    private Color_Sensor sensor = new Color_Sensor();
-    private LimeLight limeLight = new LimeLight();
+    private final RightRampServo Rightramp  = new RightRampServo();
+    private final LeftRampServo  Leftramp   = new LeftRampServo();
+    private final Feeder feeder   = new Feeder();
+    private final MidTake midTake = new MidTake();
+    private final GateServo gate  = new GateServo();
+    private final HoodServo hood  = new HoodServo();
+    private final RGB_Indicator indicator = new RGB_Indicator();
+    private final Color_Sensor sensor = new Color_Sensor();
+    private final LimeLight limeLight = new LimeLight();
 
 
     private Shooter shooter = new Shooter();
@@ -109,14 +90,20 @@ public class RED extends OpMode {
 
     //STATUS
 
+    private boolean OpenRamp = false;
     private boolean Tracking = true;
     private boolean Feeding  = false;
     private boolean Shooting = false;
-    private ElapsedTime timer = new ElapsedTime();
 
+    //FOR HIVE VERIFYCATION
+    private double TYinit;
+    private boolean HiveDown;
+
+    //==============================
+
+    private final ElapsedTime timer = new ElapsedTime();
     private double lastHead, headUnwrapped;
     private double voltage = 12.2;
-    private boolean rampOpen = false;
     private boolean correcting = false, corrected = false;
     private final ElapsedTime corrTimer = new ElapsedTime();
     private double motorPotence = 0;
@@ -124,8 +111,10 @@ public class RED extends OpMode {
     private long lastMsVolt = 0;
 
 
-    //THE MOST POWERFULLY  ClASS
-    private AutoPathTeleOp autoPathTeleOp;
+
+    //THE MOST POWERFULLY ClASS
+    //Ngl dont need the pedro visualizer
+    private AutoPathAuto autoPathAuto;
 
 
     @Override
@@ -138,10 +127,10 @@ public class RED extends OpMode {
         Scheduler.reset();
 
         follower = Constants.create(hardwareMap);
-        follower.setPose(paths.start);
+        follower.setPose(START_POSE.toPose());
         follower.update();
 
-        autoPathTeleOp = new AutoPathTeleOp(follower);
+        autoPathAuto = new AutoPathAuto(follower);
 
         vs = hardwareMap.voltageSensor.iterator().hasNext()
                 ? hardwareMap.voltageSensor.iterator().next()
@@ -152,14 +141,15 @@ public class RED extends OpMode {
         //TURRET
 
         hive = new HiveTracking(START_POSE);
-        turret = new TurretController(hardwareMap.get(DcMotorEx.class, "turretMotor"));
+        turret = new TurretController(hardwareMap.get(DcMotorEx.class, "turret"));
         tracker = new TurretTracking(turret);
         vision = new VisionPoseCorrector((PinpointLocalizer) follower.localizer);
         shooter = new Shooter(vs);
 
         feeder.init(hardwareMap);
         midTake.init(hardwareMap);
-        ramp.init(hardwareMap);
+        Leftramp.init(hardwareMap);
+        Rightramp.init(hardwareMap);
         hood.init(hardwareMap);
         gate.init(hardwareMap);
         shooter.init(hardwareMap);
@@ -182,7 +172,38 @@ public class RED extends OpMode {
         vision.reset();
         sensor.ResetBallCounter();
 
-        schedule();
+        schedule(
+                sequential(
+                        parallel(
+                                autoPathAuto.goTo(
+                                        HiveTracking.StartPose.RED_GARDEN,
+                                        4, AutoPathAuto.Heading.FIXO),
+                                atirar(1900)
+                        ),
+                        autoPathAuto.goTo(
+                                HiveTracking.StartPose.RED_LLdown,
+                                3, AutoPathAuto.Heading.GIRA_NO_TRAJETO),
+                        instant(() -> TYinit = limeLight.getTY()),
+                        waitMs(1000),
+                        instant(() -> HiveDown = Math.abs(TYinit-limeLight.getTY()) > 5),
+
+                        conditional(
+
+                                () -> HiveDown,
+
+                                //True
+                                instant(() -> HiveDown = true),
+
+                                //False
+                                sequential(
+                                        atirar(700)
+                                )
+
+                        ),
+                        //the follow up
+                        MainPath()
+                )
+        );
     }
 
     @Override
@@ -195,22 +216,99 @@ public class RED extends OpMode {
 
     @Override
     public void stop(){
-        finalPose = follower.pose();   // para a TeleOp pegar a pose final
+        CloseArmFlower();
+        finalPose = follower.pose();// taking the final position for teleop
+        finalDegTurret = turret.angleDeg;
         limeLight.TurnOFF();
         hood.stop();
         turret.enabled = false;
         turret.manualPower = 0;
         turret.update(0, voltage);
+        Tracking = false;
     }
 
 
     // ---------- Comandos ----------
 
+
+    //Hole path after check's hive
+    private Command MainPath(){
+        return sequential(
+                parallel(
+                        sequential(
+                                waitMs(800),
+                                instant((this::OpenArmFlower))
+                        ),
+                        autoPathAuto.goTo(
+                                HiveTracking.StartPose.RED_UPFflower,
+                                5, AutoPathAuto.Heading.GIRA_CEDO)
+
+                ),
+                sequential(
+                        atirar(2500),
+                        autoPathAuto.goTo(
+                                HiveTracking.StartPose.RED_UPGflower,
+                                5, AutoPathAuto.Heading.FIXO),
+                        instant(() -> Feeding = true),
+                        waitMs(1000),
+                        parallel(
+                                instant(this::CloseArmFlower),
+                                autoPathAuto.goTo(
+                                        HiveTracking.StartPose.RED_UPFflower,
+                                        4, AutoPathAuto.Heading.FIXO)
+                        ),
+                        instant(() -> Feeding = false)
+                ),
+
+                corrigirPose(),
+
+                parallel(
+                        autoPathAuto.goTo(
+                                HiveTracking.StartPose.RED_MIDFflower,
+                                5, AutoPathAuto.Heading.GIRA_CEDO),
+                        sequential(
+                                waitMs(1000),
+                                instant(this::OpenArmFlower)
+                        )
+                ),
+                sequential(
+                        autoPathAuto.goTo(
+                                HiveTracking.StartPose.RED_MIDGflower,
+                                5, AutoPathAuto.Heading.FIXO),
+                        instant(() -> Feeding = true),
+                        waitMs(1000),
+                        parallel(
+                                instant(this::CloseArmFlower),
+                                autoPathAuto.goTo(
+                                        HiveTracking.StartPose.RED_UPFflower,
+                                        4, AutoPathAuto.Heading.GIRA_CEDO)
+                        ),
+                        instant(() -> Feeding = false)
+                ),
+                parallel(
+                        sequential(
+                                waitMs(1500),
+                                atirar(2000)
+                        ),
+                        autoPathAuto.goTo(
+                                HiveTracking.StartPose.RED_Dshoot,
+                                5, AutoPathAuto.Heading.FIXO)
+                ),
+                autoPathAuto.goTo(HiveTracking.StartPose.RED_PARK,
+                        10, AutoPathAuto.Heading.FIXO)
+        );
+    }
+    private void OpenArmFlower(){
+        OpenRamp = true;
+    }
+    private void CloseArmFlower(){
+        OpenRamp = false;
+    }
     /** Espera o gate, alimenta por "ms" e encerra o tiro. */
     private Command atirar(double ms){
         return sequential(
+                instant(() -> {Shooting = true; Feeding = true;}),
                 waitUntil(this::gateOpen),
-                instant(() -> Feeding = true),
                 waitMs(ms),
                 fimTiro()
         );
@@ -218,7 +316,7 @@ public class RED extends OpMode {
 
     /** Para feeder e shooter e zera o contador de bolas. */
     private Command fimTiro(){
-        return instant(() -> { Feeding = false; Shooting = false; sensor.ResetBallCounter(); });
+        return instant(() -> { Shooting = false; Feeding = false; sensor.ResetBallCounter(); });
     }
 
     /** Liga a correção e espera aplicar uma vez (timeout de 1 s se não ver tag). */
@@ -302,10 +400,13 @@ public class RED extends OpMode {
         shooter.Activate(Shooting, motorPotence);
         midTake.spin(false, Shooting);
         gate.ShooterIsWorking(gateOpen());
-        ramp.Position(rampOpen);
+        Rightramp.Position(OpenRamp);
         feeder.activate(Feeding && gateOpen(), false);   // só alimenta com o gate aberto
 
         // Contador de bolas -> cor do indicador
         indicator.setColorBasedInNumber(sensor.CountBall(false, 35, 75, 2));
+
+
+
     }
 }

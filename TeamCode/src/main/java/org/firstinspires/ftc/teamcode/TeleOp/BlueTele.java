@@ -10,8 +10,8 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import org.firstinspires.ftc.teamcode.Autonomous.pedro.AutoPathTeleOp;
 import org.firstinspires.ftc.teamcode.Autonomous.pedro.Constants;
 import org.firstinspires.ftc.teamcode.Mech.Color_Sensor;
-import org.firstinspires.ftc.teamcode.Mech.Feeder;
-import org.firstinspires.ftc.teamcode.Mech.FieldCentric;
+import org.firstinspires.ftc.teamcode.Mech.MainMech.Feeder;
+import org.firstinspires.ftc.teamcode.Mech.MainMech.FieldCentric;
 import org.firstinspires.ftc.teamcode.Mech.Led.RGB_Indicator;
 import org.firstinspires.ftc.teamcode.Mech.Servos.LeftRampServo;
 import org.firstinspires.ftc.teamcode.Mech.Servos.RightRampServo;
@@ -35,9 +35,9 @@ public class BlueTele extends LinearOpMode {
 
     //BUTTON'S
 
-    boolean lastRB = false, FLOWER_DOWN = false;
+    boolean lastLB = false, FLOWER_DOWN = false;
     boolean lastReset = false;
-    boolean lastHold = false, Hold = true;
+    boolean lastHold = false, Hold = false;
     boolean lastMode = false, Mode = false;
 
     //====================================
@@ -89,8 +89,8 @@ public class BlueTele extends LinearOpMode {
 
             // TURN ON/OFF
 
-            FLOWER_DOWN = button.IsActivate(gamepad1.left_bumper, lastRB, FLOWER_DOWN);
-            lastRB = gamepad1.left_bumper;
+            FLOWER_DOWN = button.IsActivate(gamepad1.left_bumper, lastLB, FLOWER_DOWN);
+            lastLB = gamepad1.left_bumper;
 
             Mode  = button.IsActivate(gamepad1.b, lastMode, Mode);
             lastMode = gamepad1.b;
@@ -125,7 +125,7 @@ public class BlueTele extends LinearOpMode {
 
             else if (!PosPressed && !follower.following()) follower.manual(0,0,0);
 
-            else autoPathTeleOp.GoToPosition(false, gamepad1.dpad_right,
+            else autoPathTeleOp.GoToPosition(gamepad1.dpad_left, false,
                         gamepad1.dpad_down, gamepad1.dpad_up,
                         false, false, false, false );
 
