@@ -17,6 +17,7 @@ import org.firstinspires.ftc.teamcode.Mech.Servos.LeftRampServo;
 import org.firstinspires.ftc.teamcode.Mech.Servos.RightRampServo;
 import org.firstinspires.ftc.teamcode.Mech.TurnOn_TurnOff;
 import org.firstinspires.ftc.teamcode.Mech.Turret.HiveTracking;
+import org.firstinspires.ftc.teamcode.energy.PowerRecorder;
 
 @TeleOp(name = "BlueTele", group = "TeleOp")
 public class BlueTele extends LinearOpMode {
@@ -76,9 +77,16 @@ public class BlueTele extends LinearOpMode {
         indicator.setColorBasedInNumber(0);
         sensor.init(hardwareMap, 0.5f);
 
+        // MONITOR DE ENERGIA (grava CSV em /sdcard/FIRST/AltaVoltagem/power/)
+        PowerRecorder recorder = new PowerRecorder(hardwareMap, "BlueTele");
+        while (opModeInInit()) {
+            recorder.sample("INIT");
+            idle();
+        }
 
         waitForStart();
         while(opModeIsActive()){
+            recorder.sample("RUN");
 
 
             double x  = gamepad1.left_stick_x;
@@ -163,6 +171,7 @@ public class BlueTele extends LinearOpMode {
 
 
         }
+        recorder.close();
     }
     private void Flower(){
         Rightramp.Position(FLOWER_DOWN);

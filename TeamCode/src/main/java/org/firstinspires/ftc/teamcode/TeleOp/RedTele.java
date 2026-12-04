@@ -6,6 +6,8 @@ import com.pedropathing.math.Pose;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
 
 import org.firstinspires.ftc.teamcode.Autonomous.pedro.AutoPathTeleOp;
 import org.firstinspires.ftc.teamcode.Autonomous.pedro.Constants;
@@ -17,9 +19,14 @@ import org.firstinspires.ftc.teamcode.Mech.Servos.LeftRampServo;
 import org.firstinspires.ftc.teamcode.Mech.Servos.RightRampServo;
 import org.firstinspires.ftc.teamcode.Mech.TurnOn_TurnOff;
 import org.firstinspires.ftc.teamcode.Mech.Turret.HiveTracking;
+import org.firstinspires.ftc.teamcode.energy.PowerRecorder;
 
 @TeleOp(name = "RedTele", group = "TeleOp")
 public class RedTele extends LinearOpMode {
+
+    // TURRET CONFIG
+    private static final double TURRET_MAX_POWER = 0.5;
+    private DcMotor turretMotor;
 
     //INSTANCE
     private static final HiveTracking.StartPose START = HiveTracking.StartPose.RED_DOWN;
@@ -76,9 +83,22 @@ public class RedTele extends LinearOpMode {
         indicator.setColorBasedInNumber(0);
         sensor.init(hardwareMap, 0.5f);
 
+        // CONFIGURACAO DA TURRET
+        turretMotor = hardwareMap.get(DcMotor.class, "turret");
+        turretMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        // Para inverter direcao da turret caso gire errado, troque FORWARD por REVERSE:
+        turretMotor.setDirection(DcMotorSimple.Direction.FORWARD);
+
+        // MONITOR DE ENERGIA (grava CSV em /sdcard/FIRST/AltaVoltagem/power/)
+        PowerRecorder recorder = new PowerRecorder(hardwareMap, "RedTele");
+        while (opModeInInit()) {
+            recorder.sample("INIT");
+            idle();
+        }
 
         waitForStart();
         while(opModeIsActive()){
+            recorder.sample("RUN");
 
 
             double x  = gamepad1.left_stick_x;
@@ -115,9 +135,8 @@ public class RedTele extends LinearOpMode {
 
 
 
-            if (moved){
-                DrivePowers p = Mode ? fieldCentric.powers(x, y, rx) : new DrivePowers(y, x, rx);
-                follower.manual(p);
+            /*if (moved){
+
             }
             else if (Hold && holdPos != null) autoPathTeleOp.HoldPosition(follower, holdPos, holdX, holdY, pose.x(), pose.y());
 
@@ -129,8 +148,12 @@ public class RedTele extends LinearOpMode {
 
             if (reset) fieldCentric.resetHeading();
 
+            DrivePowers p = Mode ? fieldCentric.powers(x, y, rx) : new DrivePowers(y, x, rx);
+            follower.manual(p);
+            */
 
-
+            DrivePowers p = Mode ? fieldCentric.powers(x, y, rx) : new DrivePowers(y, x, rx);
+            follower.manual(p);
 
             follower.update();
 
@@ -164,6 +187,7 @@ public class RedTele extends LinearOpMode {
 
 
         }
+        recorder.close();
     }
     private void Flower(){
         Rightramp.Position(FLOWER_DOWN);
