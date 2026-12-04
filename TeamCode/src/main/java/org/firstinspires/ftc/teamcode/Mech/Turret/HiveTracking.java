@@ -2,7 +2,6 @@ package org.firstinspires.ftc.teamcode.Mech.Turret;
 
 
 import com.pedropathing.math.Pose;
-
 import java.util.HashMap;
 import java.util.Map;
 
@@ -171,24 +170,29 @@ public class HiveTracking {
     private boolean sideUp;
 
     public HiveTracking(StartPose start) {
-        this.alliance = start.alliance;
+        this(start.toPose(), start.alliance);
+    }
+    public HiveTracking(Pose pose, Alliance alliance1){
+        this.alliance = alliance1;
 
-        if (alliance == Alliance.RED) {
+        if (alliance1 == Alliance.RED){
             hiveUpX = RED_UP_X;
             hiveUpY = RED_UP_Y;
             hiveDownX = RED_DOWN_X;
             hiveDownY = RED_DOWN_Y;
-        } else {
+        }
+        else{
             hiveUpX = BLUE_UP_X;
             hiveUpY = BLUE_UP_Y;
             hiveDownX = BLUE_DOWN_X;
             hiveDownY = BLUE_DOWN_Y;
         }
 
-        // Linha divisória = ponto médio (em Y) entre as duas hives da aliança
         divisorY = (hiveUpY + hiveDownY) / 2.0;
-        sideUp = start.y > divisorY;
+        sideUp = pose.y() > divisorY;
     }
+
+
 
     /**
      * Chame todo loop com a posição do Pinpoint. Retorna o SideToTrack (true = cima).

@@ -6,7 +6,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 public class GateServo {
 
     // >>> Testar <<<
-    double openPos   = 1;
+    double openPos   = 0.7;
     double closedPos = 0;
 
     private Servo gateServo;
@@ -19,7 +19,6 @@ public class GateServo {
     }
     public void ShooterIsWorking(boolean shooterON){
         // >>> Chamar junto com o shooter <<<
-        if (shooterON) gateServo.setPosition(openPos);
-        else gateServo.setPosition(closedPos);
+        gateServo.setPosition(shooterON ? openPos : closedPos);
     }
 }

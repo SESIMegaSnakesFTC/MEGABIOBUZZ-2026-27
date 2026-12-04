@@ -28,12 +28,14 @@ public class Feeder {
             feeder.setPower(-0.65);
         }
 
-        else feeder.setPower(0.09);
+        else feeder.setPower(0.22);
 
+        //Nota de repúdio -> O problema de mecânica está sendo mitigado pela programação
+        //Porém faz o robô elevar o gasto energético
     }
 
     public double getHoodPos(){
         return feeder.getCurrentPosition();
-        //TODO: Vou usar o External encoder do hood na porta de encoder do feeder
+        //Vou usar o External encoder do hood na porta de encoder do feeder
     }
 }

@@ -9,6 +9,7 @@ import com.pedropathing.ivy.Scheduler;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import org.firstinspires.ftc.teamcode.Autonomous.pedro.AutoPathAuto;
 import org.firstinspires.ftc.teamcode.Mech.Servos.LeftRampServo;
+import org.firstinspires.ftc.teamcode.Mech.StoragePosition;
 import org.firstinspires.ftc.teamcode.Mech.ValuesToShoot;
 import com.pedropathing.revhub.localizers.PinpointLocalizer;
 import com.qualcomm.hardware.lynx.LynxModule;
@@ -40,22 +41,12 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 @Autonomous(name = "AutoRED", group = "Autonomous")
 public class RED_solo extends OpMode {
 
-    /*
-     * TODO (Revisão Agy):
-     * 1. Corrigir deadlock em atirar(): ligar Shooting = true ANTES de waitUntil(this::gateOpen).
-     * 2. Envolver os comandos do schedule() em sequential(...) se RED_LLdown for após o garden.
-     * 3. Corrigir timeouts de 5ms e 3ms em goTo() para 5000ms e 3000ms (linhas 179, 189, 236).
-     * 4. Remover Rightramp.Position(rampOpen) do updateMech() ou atualizar rampOpen em Open/CloseArmFlower().
-     * 5. Remover @Disabled quando for testar no robô.
-     */
 
-
-    //Position's for TeleOp
-    public static Pose finalPose;
     public static double finalDegTurret;
 
     //TURRET ADJUST -> Has to be equals to first path localization
     private static final HiveTracking.StartPose START_POSE = HiveTracking.StartPose.RED_DOWN;
+    private static final HiveTracking.Alliance alliance = HiveTracking.Alliance.RED;
 
     //SHOOTING
     private final boolean USING_LIMELIGHT = true;
@@ -217,7 +208,8 @@ public class RED_solo extends OpMode {
     @Override
     public void stop(){
         CloseArmFlower();
-        finalPose = follower.pose();// taking the final position for teleop
+        StoragePosition.LastPose = follower.pose();// taking the final position for teleop
+        StoragePosition.alliance = alliance;
         finalDegTurret = turret.angleDeg;
         limeLight.TurnOFF();
         hood.stop();

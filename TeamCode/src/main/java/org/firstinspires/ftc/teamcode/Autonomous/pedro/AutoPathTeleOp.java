@@ -61,7 +61,7 @@ public class AutoPathTeleOp {
     }
 
     private Path pathzika(Pose pose, Follower follower){
-        // heading constante = o da pose travada; sem isso o Pedro lança "path has no heading"
+        // heading constante => o da pose travada; sem isso o Pedro lança "path has no heading"
         return line(follower.pose(), pose).constant(pose);
     }
 }

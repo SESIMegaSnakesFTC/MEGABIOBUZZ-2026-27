@@ -74,7 +74,9 @@ public class RedTeleTurret extends LinearOpMode {
 
         turret = new TurretController(hardwareMap.get(DcMotorEx.class, "turret"));
         turret.angleDeg = 0;
-        volt = hardwareMap.voltageSensor.iterator().next();
+        volt = hardwareMap.voltageSensor.iterator().hasNext()
+                    ? hardwareMap.voltageSensor.iterator().next()
+                    : null;
         feeder.init(hardwareMap);
         Rightramp.init(hardwareMap);
         Leftramp.init(hardwareMap);
@@ -83,7 +85,7 @@ public class RedTeleTurret extends LinearOpMode {
         follower.manual(0,0,0);
         follower.update();
 
-        // Correcao da odometria pela Limelight (segurar X para aplicar)
+
         hive = new HiveTracking(START);
         vision = new VisionPoseCorrector((PinpointLocalizer) follower.localizer);
         limeLight.init(hardwareMap);

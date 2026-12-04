@@ -8,6 +8,7 @@ import com.pedropathing.ivy.Command;
 import com.pedropathing.ivy.Scheduler;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import org.firstinspires.ftc.teamcode.Autonomous.pedro.AutoPathAuto;
+import org.firstinspires.ftc.teamcode.Mech.StoragePosition;
 import org.firstinspires.ftc.teamcode.Mech.ValuesToShoot;
 import com.pedropathing.revhub.localizers.PinpointLocalizer;
 import com.qualcomm.hardware.lynx.LynxModule;
@@ -41,12 +42,12 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 public class REDFlower extends OpMode {
 
 
-    public static Pose finalPose;
+
     public static double finalDegTurret;
 
     //TURRET ADJUST -> Has to be equals to first path localization
     private static final HiveTracking.StartPose START_POSE = HiveTracking.StartPose.RED_UP;
-
+    private static final HiveTracking.Alliance alliance = HiveTracking.Alliance.RED;
     //SHOOTING
     private final boolean USING_LIMELIGHT = true;
     private boolean CORRECT_ODO = true;
@@ -199,7 +200,8 @@ public class REDFlower extends OpMode {
     @Override
     public void stop(){
         CloseArmFlower();
-        finalPose = follower.pose();// taking the final position for teleop
+        StoragePosition.LastPose = follower.pose();// taking the final position for teleop
+        StoragePosition.alliance = alliance;
         finalDegTurret = turret.angleDeg;
         limeLight.TurnOFF();
         hood.stop();

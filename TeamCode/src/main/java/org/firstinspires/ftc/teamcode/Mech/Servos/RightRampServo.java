@@ -16,6 +16,6 @@ public class RightRampServo {
     }
 
 
-    public void Position(boolean RB_ON){ rightRampServo.setPosition(RB_ON ? Open : Closed); }
+    public void Position(boolean LB_ON){ rightRampServo.setPosition(LB_ON ? Open : Closed); }
 
 }
