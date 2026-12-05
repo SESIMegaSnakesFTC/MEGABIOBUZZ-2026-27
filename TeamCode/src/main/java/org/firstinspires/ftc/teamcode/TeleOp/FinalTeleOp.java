@@ -43,10 +43,10 @@ public class FinalTeleOp extends LinearOpMode {
 
     //Initial Pose
     // Sem autônomo antes (null) usa pose/alliance padrão
-    private final Pose InitialPose = StoragePosition.LastPose != null
-            ? StoragePosition.LastPose : HiveTracking.StartPose.RED_DOWN.toPose();
-    private final HiveTracking.Alliance alliance = StoragePosition.alliance != null
-            ? StoragePosition.alliance : HiveTracking.Alliance.RED;
+    private Pose InitialPose = StoragePosition.LastPose != null
+            ? StoragePosition.LastPose : null;
+    private HiveTracking.Alliance alliance = StoragePosition.alliance != null
+            ? StoragePosition.alliance : null;
 
 
     //MECH
@@ -102,6 +102,19 @@ public class FinalTeleOp extends LinearOpMode {
             hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
         }
 
+        while (InitialPose == null){
+            telemetry.addLine("Não consegui carregar uma posição inicial.\nDefina pelo dpad player1");
+            telemetry.addLine("dpad esquerdo -> RED_PARK");
+            telemetry.addLine("dpad direito  -> BLUE_PARK");
+
+            InitialPose = gamepad1.dpad_left ? HiveTracking.StartPose.RED_PARK.toPose()
+                    : (gamepad1.dpad_right ? HiveTracking.StartPose.BLUE_PARK.toPose() : null);
+        }
+
+        if (InitialPose.equals(HiveTracking.StartPose.RED_PARK.toPose()))
+            alliance = HiveTracking.Alliance.RED;
+        else alliance= HiveTracking.Alliance.BLUE;
+
 
         follower = Constants.create(hardwareMap);
         follower.setPose(InitialPose);
@@ -131,6 +144,7 @@ public class FinalTeleOp extends LinearOpMode {
         fieldCentric.resetHeading();
 
         boolean red = alliance == HiveTracking.Alliance.RED;
+
 
         limelight.TurnON(red, hive.isSideUp());
         waitForStart();

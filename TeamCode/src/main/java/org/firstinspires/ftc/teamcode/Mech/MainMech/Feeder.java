@@ -28,7 +28,7 @@ public class Feeder {
             feeder.setPower(-0.65);
         }
 
-        else feeder.setPower(0.22);
+        else feeder.setPower(0);
 
         //Nota de repúdio -> O problema de mecânica está sendo mitigado pela programação
         //Porém faz o robô elevar o gasto energético

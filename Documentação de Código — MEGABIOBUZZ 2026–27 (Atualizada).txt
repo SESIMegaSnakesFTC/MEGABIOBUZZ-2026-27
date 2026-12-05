@@ -1,0 +1,1106 @@
+SESI MEGASNAKES · FIRST TECH CHALLENGE #31879
+Documentação de Código — MEGABIOBUZZ 2026–27
+Repositório SESIMegaSnakesFTC/MEGABIOBUZZ-2026-27 · branch de referência: Regional
+Edição atualizada em 4 de dezembro de 2026
+Sumário
+01 · Introdução
+02 · Visão geral da estrutura do projeto
+03 · Visão geral do funcionamento do software
+04 · Documentação dos arquivos de código
+05 · Controles manuais
+06 · Rotinas autônomas
+07 · Mecanismos e subsistemas
+08 · Relações entre os arquivos
+09 · Índice rápido de consulta
+10 · Conclusão geral
+11 · Limitações da análise
+1. Introdução
+Este documento explica o software do robô da SESI MegaSnakes na temporada BIOBUZZ 2026–27. A ideia é simples: qualquer pessoa da equipe deve conseguir achar uma funcionalidade, entender como ela se comporta e saber onde mexer, sem precisar abrir todos os arquivos de código.
+Escopo. Esta edição toma a branch Regional como referência para a organização e o comportamento atuais do TeamCode, incluindo os mecanismos, os autônomos Ivy, o armazenamento de pose e aliança e o FinalTeleOp. As referências a main e Test descrevem versões anteriores e ajudam a explicar a evolução do projeto; não representam a configuração atual. O módulo FtcRobotController, que é o app padrão do SDK, não faz parte do escopo.
+Como ler as marcações. A branch Regional é a referência atual. Quando necessário, [main] e [Test] identificam decisões e estruturas de versões anteriores. (inferência) indica uma conclusão deduzida do fluxo do código.
+2. Visão geral da estrutura do projeto
+Os caminhos abaixo são relativos a TeamCode/src/main/java/org/firstinspires/ftc/teamcode/.
+Branch Regional — organização atual teamcode/
+├── Mech/
+│   ├── MainMech/               # Chassi funcional, feeder, shooter, limelight e midtake
+│   ├── StoragePosition.java    # Pose final e aliança compartilhadas com a TeleOp
+│   ├── Servos/, Turret/, Led/, c270/ e utilitários
+├── TeleOp/                     # FinalTeleOp e versões anteriores/especializadas
+└── Autonomous/pedro/
+    ├── Constants.java          # Configuração do Follower e do Pinpoint
+    ├── AutoPathAuto.java, AutoPathTeleOp.java e AutoRoute.java
+    └── Ivy/                    # Rotinas RED e BLUE; salvam pose e aliança ao encerrar
+
+Estrutura histórica da branch main
+teamcode/
+├── Mech/
+│   ├── ImportantMech/           # Chassi, Feeder, FieldCentric, MidTake, Shooter
+│   ├── ColorSensor              # Sensor de cor (detecção simples)
+│   ├── LimeLight, PinpointConf, IMU_Initializer, TurnOn_TurnOff, ValuesToShoot
+│   ├── Servos/                  # FlowerServo, GateServo, HoodServo, RampServo
+│   │   └── ToTurret/            # Primeira versão da turret (servo)
+│   ├── Turret/                  # Turret a motor + mira (5 classes + TurretTunning)
+│   ├── Led/                     # RGB_Indicator, Prism + driver goBILDA Prism
+│   └── c270/                    # Visão de POLLEN pela webcam
+├── TeleOperados/                # TeleOp_RED e TeleOp_BLUE (@Disabled)
+├── Autonomo/pedro/
+│   ├── AutoPath, Constants, Tuning (+ procedures/ do Pedro)
+│   └── Ivy/                     # RedDown/, RedUp/, BlueUp/, Ivy_model
+├── PIDS/                        # RobotPID, TunningShooters
+└── Another_Codes/               # Moviment
+Estrutura histórica da branch Test
+teamcode/
+├── Mech/
+│   ├── Chassi, FieldCentric, Feeder, MidTake, Shooter, Color_Sensor
+│   ├── LimeLight, PinpointConf, IMU_Initializer, TurnOn_TurnOff, ValuesToShoot
+│   ├── Servos/ (+ ToTurret/), Turret/, Led/, c270/   # iguais à main
+├── Autonomo/pedro/              # AutoPath, Constants, Tuning (sem Ivy)
+└── Testes/                      # TestFieldCentric, TestFieldAutoPath, TesteAutoPath,
+                                # TestColorSensor, TestLedColorSensor, testing_led,
+                                # TestTrackingOnChassi, TunningShooters, TesteConsumo,
+                                # podsTest, testMotor, testingBore
+Raiz do repositório (as duas): Limelight/hives_vermelhas.fmap (field map das AprilTags 30–37), README.md, CLAUDE.md.
+Grupo
+	Arquivos
+	Papel no software
+	Branch
+	Mecanismos simples
+	Chassi, Feeder, MidTake, Shooter, Servos/*
+	Cada classe pega seu hardware em init(hardwareMap) e expõe um método chamado a cada loop.
+	As duas
+	Movimentação
+	Chassi, FieldCentric
+	Mecanum robot-centric direto nos motores, ou field-centric pelo Follower do Pedro.
+	As duas
+	Sensores e utilitários
+	LimeLight, PinpointConf, IMU_Initializer, TurnOn_TurnOff, ValuesToShoot, sensor de cor
+	Câmera, odometria, IMU, botão liga/desliga, tabela de tiro e detecção de bolas.
+	As duas (nome do sensor muda)
+	Sinalização
+	Led/*
+	Indicador RGB e fita de LED Prism.
+	As duas
+	Turret e mira
+	Turret/* (versão a motor) e Servos/ToTurret/* (versão a servo)
+	Calculam para onde a turret aponta e corrigem a odometria com a Limelight.
+	As duas
+	Visão por webcam
+	c270/*
+	Detecção de POLLEN amarelo com OpenCV (experimental).
+	As duas
+	TeleOps
+	TeleOperados/*
+	Controle manual na partida (hoje desativados).
+	[main]
+	Autônomos
+	Autonomo/pedro/Ivy/**
+	Rotinas de 30 s com Pedro Ivy.
+	[main]
+	Navegação assistida
+	Autonomo/pedro/AutoPath
+	Leva o robô até pontos fixos durante a TeleOp. Só usada em testes.
+	As duas (testes só na Test)
+	Testes e tuning
+	Testes/*, PIDS/*, Another_Codes/*, Turret/TurretTunning, Tuning
+	OpModes de bancada e de calibração.
+	Variam por branch
+	Dependências (build.dependencies.gradle, iguais nas duas): SDK da FTC 12.0.0, com.pedropathing:core e revhub 3.0.0, tuning 1.0.0, telemetry 1.0.0, com.pedropathing.ivy:pedro 1.1.1 e com.bylazar:fullpanels 1.0.12. Não existe suíte de testes automatizados.
+3. Visão geral do funcionamento do software
+O software não usa framework de subsistemas. Cada OpMode cria as classes de Mech diretamente, chama init(hardwareMap) e, a cada volta do laço, lê sensores e chama os métodos de ação. A mira da turret é o ponto com mais classes encadeadas. Na Test há um segundo encadeamento: movimentação pelo Follower do Pedro (FieldCentric + AutoPath).
+3.1 Pontos de entrada (OpModes no Driver Station)
+Nome no Driver Station
+	Arquivo
+	Tipo
+	main
+	Test
+	TeleOp RED / TeleOp BLUE
+	TeleOperados/TeleOp_RED, TeleOp_BLUE
+	TeleOp de partida
+	@Disabled
+	—
+	RedDown
+	Ivy/RedDown/RedDownMech
+	Autônomo Pedro
+	Ativo
+	—
+	SoloRedDownWithMech
+	Ivy/RedDown/SoloRedDownMech
+	Autônomo Pedro
+	Ativo
+	—
+	RedUpWithMech
+	Ivy/RedUp/RedUpMech
+	Autônomo Pedro
+	Ativo
+	—
+	BlueUp
+	Ivy/BlueUp/BlueUpMech
+	Autônomo Pedro
+	Ativo
+	—
+	RedDownTakeGoFlower, SoloRedDown, Ivy_model
+	Ivy/
+	Autônomo
+	@Disabled
+	—
+	Shooter PIDF Tuning
+	PIDS/ ou Testes/TunningShooters
+	Tuning
+	Ativo
+	Ativo
+	TurretTuning
+	Mech/Turret/
+	Tuning da turret
+	Ativo
+	Ativo
+	TrackingServo, Teste kS
+	Mech/Servos/ToTurret/
+	Turret a servo
+	Ativos
+	Ativos
+	TestPollenTracking
+	Mech/c270/TestPollenTracking
+	Teste de visão
+	Ativo
+	Ativo
+	C270
+	Mech/c270/Functions
+	Teste
+	@Disabled
+	@Disabled
+	Movimento Mecanum
+	Another_Codes/Moviment
+	TeleOp simples
+	Ativo
+	—
+	Teste Ultimate Moviment
+	Testes/TestFieldCentric
+	Teste de movimento
+	—
+	Ativo
+	AutoPath&FieldCentric
+	Testes/TestFieldAutoPath
+	Teste de movimento
+	—
+	Ativo
+	Teste AutoPath
+	Testes/TesteAutoPath
+	Teste de movimento
+	—
+	Ativo
+	TrackingOnChassi
+	Testes/TestTrackingOnChassi
+	Teste da mira
+	—
+	Ativo
+	Test Color sensor
+	Testes/TestColorSensor
+	Tuning do sensor
+	—
+	Ativo
+	Led&ColorSensor
+	Testes/TestLedColorSensor
+	Teste integrado
+	—
+	Ativo
+	Led - Test
+	Testes/testing_led
+	Teste de LED
+	—
+	Ativo
+	Teste de consumo, PodsTest, TestMotor
+	Testes/*
+	Bancada
+	—
+	Ativos
+	Test_Bore
+	Testes/testingBore
+	Bancada
+	—
+	@Disabled
+	Além disso, Autonomo/pedro/Tuning.java registra quatro tuners do Pedro com a anotação @Tuner (onde eles aparecem depende da biblioteca, não confirmado).
+Ponto importante — evolução atual: os TeleOps RED e BLUE pertencem à etapa anterior do projeto. A operação atual usa um único FinalTeleOp, que recebe a pose final e a aliança salvas pelo último autônomo executado.
+3.2 Loop de mira e tiro (TeleOp e autônomos com mecanismos) [main]
+1. A odometria (Pinpoint) é atualizada e a pose (x, y, heading) é lida.
+2. A LimeLight troca o pipeline conforme a CELL rastreada e devolve o último resultado (LLResult).
+3. O VisionPoseCorrector mede a diferença entre a pose da visão e a da odometria e, quando autorizado, corrige a pose do Pinpoint.
+4. A HiveTracking decide qual alvo ("cima" ou "baixo") está ativo e calcula o ângulo que a turret precisa ter.
+5. O TurretTracking soma a esse ângulo um bias medido pela visão e manda o alvo ao TurretController, que calcula a potência do turretMotor.
+6. A distância calculada pela LimeLight entra na tabela ValuesToShoot, que define a velocidade do shooter e a posição do hood.
+7. Shooter, midtake, gate e feeder são ligados pelos botões (TeleOp) ou pelas flags da sequência Ivy (autônomo).
+Nos autônomos Pedro, antes disso vêm follower.update() (que também atualiza o Pinpoint) e Scheduler.execute() (que avança a sequência Ivy). Na Test, a mesma cadeia de mira roda no TrackingOnChassi.
+3.3 Loop de movimentação pelo Follower [Test]
+1. Lê os analógicos e os botões.
+2. Se um D-Pad foi apertado agora, o AutoPath cria um path até o local fixo correspondente.
+3. Se a trava está ligada, o AutoPath.HoldPosition segura o robô no lugar.
+4. Se o piloto mexeu o analógico, o comando manual (field-centric ou robot-centric) vence o path.
+5. Sem path e sem comando, o follower fica em manual parado.
+6. follower.update() roda no fim de todo loop: ele atualiza a odometria e manda a potência aos motores.
+4. Documentação dos arquivos de código
+Velocidades em ticks/s, distâncias em polegadas e ângulos em graus, salvo indicação. Chassi, Feeder, FieldCentric, MidTake e Shooter ficam em Mech/ImportantMech/ na main e em Mech/ na Test, com o mesmo conteúdo.
+4.1 Mecanismos e utilitários (Mech/)
+Chassi.java
+Função. Tração mecanum robot-centric.
+Como funciona. init pega os quatro motores (leftFront FORWARD, leftBack REVERSE, rightFront FORWARD, rightBack FORWARD), todos em BRAKE. drive(x, y, rx) inverte rx e x, aplica uma curva de 4ª potência no giro (mais suave perto do centro do analógico), calcula as quatro potências mecanum e divide todas por Median = max(|x| + |y| + |rx|, 1).
+Hardware. leftFront, leftBack, rightFront, rightBack.
+Relações. TeleOps [main], Movimento Mecanum [main] e TrackingOnChassi [Test]. Nos autônomos e nos testes de field-centric, os motores são controlados pelo Pedro.
+Atenção. As direções são o oposto das do Constants: no Chassi a frente física é potência negativa (segundo o comentário do Constants).
+FieldCentric.java
+Função. Movimentação field-centric: o analógico segue a perspectiva do piloto, qualquer que seja o heading do robô.
+Como funciona. Recebe o Follower no construtor. resetHeading() guarda o heading atual como a "frente" do piloto. powers(x, y, rx) devolve ManualDrive.fieldCentric(y, x, rx, heading, −offset); drive(...) manda essas potências com follower.manual(...). O OpMode precisa chamar follower.update() todo loop.
+Convenção. No Pedro, lateral positivo = esquerda e giro positivo = anti-horário; por isso os OpModes invertem alguns sinais do gamepad.
+Relações. Usada só nos testes da Test (TestFieldCentric e TestFieldAutoPath). Na main a classe existe, mas nenhum OpMode a usa.
+Feeder.java
+Função. Motor que leva os elementos para o lançador (inferência pelo nome).
+Como funciona. activate(LB, RB): RB dá +0,8, LB dá −0,8 (RB tem prioridade) e, sem botão, 0. Motor em FLOAT e RUN_USING_ENCODER. getHoodPos() devolve o encoder dessa porta, onde, segundo o TODO, fica o encoder externo do hood.
+Hardware. feeder.
+Atenção. Como o motor usa RUN_USING_ENCODER, o Hub regularia a velocidade do feeder pelo encoder do hood, que não é dele (inferência; efeito não medido).
+MidTake.java
+Função. Motor intermediário que gira junto com o shooter.
+Como funciona. Direção FORWARD, FLOAT, RUN_USING_ENCODER. spin(a, b) manda 1578 ticks/s se qualquer parâmetro for verdadeiro (PIDF P = 60, F = 16,67); senão, 0. Tune(P, I, D, F, vel) só reenvia os coeficientes quando eles mudam; getVelocity() serve para o tuning.
+Atenção. Em spin, os coeficientes PIDF são reenviados ao Hub em todo loop enquanto o motor está ligado. Os nomes dos parâmetros (RBp1, Yp2) não correspondem aos botões usados.
+Shooter.java
+Função. Flywheel do lançador com controle de velocidade e compensação de bateria.
+Como funciona. Direção FORWARD. init configura BRAKE, zera o encoder, usa RUN_USING_ENCODER e PIDF (P = 60, F = 16,67); se nenhum sensor de tensão foi passado no construtor, usa o primeiro do hardwareMap. Em Activate(ligado, alvo), a cada 500 ms lê a tensão (ignora valores abaixo de 7 V e suaviza com 0,8/0,2), recalcula F = 16,67 × 12,97 / tensão, só reenvia os coeficientes quando F muda mais de 0,05 e manda setVelocity(alvo). Tune(...) e getVelocity() servem para o tuning.
+Relações. O alvo vem de ValuesToShoot (distância).
+ValuesToShoot.java
+Função. Tabela de tiro: distância do eixo da turret até o alvo → posição do hood e velocidade do shooter, com interpolação linear e sem extrapolar.
+Distância (in)
+	Hood
+	Shooter (ticks/s)
+	40,0
+	NaN
+	1350
+	51,18
+	NaN
+	1570
+	60,0
+	NaN
+	NaN
+	Atenção. A coluna do hood está toda em NaN ("medir depois"), então o hood nunca recebe alvo válido e fica parado. Entre 51,18 e 60 in a velocidade também vira NaN e os OpModes seguram o último valor válido.
+LimeLight.java
+Função. Encapsula a Limelight 3A: liga, escolhe pipeline, lê resultados e estima distância.
+Como funciona. TurnON(vermelho, ladoCima) define 90 Hz, liga a câmera e escolhe o pipeline (0 = vermelho/cima, 1 = vermelho/baixo, 2 = azul/cima, 3 = azul/baixo). setSide só troca o pipeline se ele mudou. getResult() devolve o último resultado. MediumTx() faz a média do tx das tags vistas. getDistance() estima a distância pela altura da câmera (25 cm), altura do alvo (110 cm), inclinação (55°) e ty. getStatus() é uma chamada HTTP bloqueante.
+Atenção.
+* getDistance() soma graus (55 + ty) e passa para Math.sin, que espera radianos, então a distância não segue a geometria descrita.
+* getSin() (não usado) consulta o mapa de senos com uma chave double num mapa de Integer; a busca sempre falha e o unboxing de null lança NullPointerException se o método for chamado.
+* getDistance() e MediumTx() não testam resultado nulo (não confirmado se o SDK devolve null nesse caso).
+Sensor de cor: ColorSensor.java [main] / Color_Sensor.java [Test]
+Função. Detectar bolas passando pelo sensor REV Color Sensor V3.
+Hardware. colorSensor.
+Como funciona (as duas). init(hardwareMap, ganho) pega o sensor e define o ganho. A cor lida é convertida para HSV. Uma bola é detectada quando o hue está na faixa e a saturação passa do mínimo, ou quando a distância medida é menor que 50 mm.
+
+
+	main: ColorSensor
+	Test: Color_Sensor
+	Faixa de detecção
+	Fixa: hue 40–70, saturação > 0,5
+	Passada por parâmetro (min, max, saturação)
+	Métodos
+	ReadColor(): vê ou não vê bola
+	CountBall(invertido, ...), IsThereBall(...), ResetBallCounter()
+	Contagem
+	Não tem
+	Conta na borda de subida (bola nova), de 0 a 4. Com invertido = true, desconta até 0.
+	Quem usa
+	Ninguém
+	TestColorSensor e TestLedColorSensor
+	Atenção. A regra da distância (< 50 mm) conta qualquer objeto perto do sensor, não só bolas. As duas branches têm a mesma ideia com nomes e APIs diferentes; ao juntar as branches será preciso escolher uma.
+PinpointConf.java
+Função. Cria o localizador Pinpoint usado pelas TeleOps e testes que não passam pelo Follower: dispositivo pinpoint, offsets X = 2,5061 in e Y = −5,6249 in, ambos FORWARD.
+Atenção. Constants.java (autônomos e testes com Follower) usa X = −5,7817 in e Y = 7,1756 in. São offsets bem diferentes para o mesmo robô.
+TurnOn_TurnOff.java
+Transforma um botão em interruptor: IsActivate(atual, anterior, estado) inverte o estado só na borda de subida.
+IMU_Initializer.java
+Inicializa a IMU do Hub (logo para a direita, USB para trás), zera o yaw e devolve o ângulo. Nenhum arquivo usa esta classe hoje.
+4.2 Servos (Mech/Servos/)
+Arquivo
+	Hardware
+	O que faz
+	Quem usa
+	GateServo.java
+	gateServo (Servo)
+	ShooterIsWorking(aberto): 1 aberto, 0 fechado. Valores marcados para testar.
+	TeleOps (abre 1,5 s após ligar o shooter) e autônomos (1300 ms) [main]
+	HoodServo.java
+	hoodServo (CRServo)
+	PID de posição (Kp 0,006, Ki 0,0001, Kd 0,0015), zona morta de 15 ticks, para se o alvo for NaN. setInitPosition existe mas ninguém chama. MaxServoTICKS ainda não foi medido.
+	TeleOps e autônomos [main]
+	RampServo.java
+	rightRampServo (Servo)
+	Init em 0,5; Position(aberto): 0,83 / 0,4.
+	Autônomos (via Flower(...)); TeleOps só inicializam [main]
+	FlowerServo.java
+	FlowerServo (CRServo)
+	Gira a 0,5 enquanto o parâmetro for verdadeiro.
+	Ninguém
+	Como o hood depende da tabela de tiro, que não tem valores, ele fica parado na prática. No stop() dos autônomos, hoodAjust é chamado uma única vez, o que não basta para levar o hood de volta à posição inicial (inferência).
+4.3 Turret e mira
+A turret teve duas versões. A primeira usava um servo contínuo (Mech/Servos/ToTurret/); a equipe escolheu a versão a motor (Mech/Turret/), que é a usada nas TeleOps, nos autônomos e nos testes de mira. As duas versões estão nas duas branches.
+Versão a servo (Mech/Servos/ToTurret/)
+Arquivo
+	O que faz
+	TurretServo.java
+	Controla o CRServo TurretServo guiado só pelo tx da Limelight, com busca, histerese de trava e limite de aceleração.
+	TrackingTurretServo.java
+	OpMode "TrackingServo": A liga o tracking, B liga a Limelight, RT/LT giram no manual.
+	TestingAtritServo.java
+	OpMode "Teste kS": mede a potência mínima que vence o atrito do servo.
+	Por usar só a câmera, essa versão perde o alvo quando as tags somem; a versão a motor resolve isso com odometria e encoder (inferência sobre o motivo da escolha).
+Versão a motor (Mech/Turret/)
+A turret é movida pelo motor turretMotor. O ângulo é medido em graus, positivo no sentido anti-horário visto de cima, com 0° apontando para a frente do robô.
+TurretConfig.java
+Concentra todas as constantes da turret e da correção de pose, como public static (podem mudar em tempo de execução).
+Grupo
+	Valores atuais
+	Mecânica
+	ticksPerRev = 28, gearRatio = 18,88 (≈ 1,47 tick por grau)
+	Controle
+	kP = 0,0145, kD = 0,00011, kS = 0,047, kV = 0,0008, maxPower = 0,9, nominalV = 12
+	Limites
+	minDeg = −400, maxDeg = 400, deadbandDeg = 1,0
+	Visão
+	alpha = 0,6, lockToleranceDeg = 2, maxStaleMs = 110, lostTimeoutMs = 300, confirmFrames = 3, txSign = −1
+	Correção de pose (PoseCorrection)
+	Correção a cada 4 s com ≥ 3 medidas, ganho de posição 0,7, heading desligado, filtros de idade, distância, velocidade, yaw e salto, recuperação após 6 outliers coerentes, câmera montada na turret. camYawOffsetDeg ainda marcado para calibrar.
+	TurretController.java
+Transforma um ângulo-alvo em potência. A cada update(velAlvo, tensão) calcula kP·erro + kS·sinal(erro) + kV·velAlvo + kD·(velAlvo − velTurret), compensa a bateria (12 V / tensão), limita a ±0,9 e corta o que empurraria além de ±400°. Com enabled = false, aplica manualPower respeitando os limites. setTarget escolhe o equivalente do alvo (±360°·k) mais próximo do ângulo atual, para a turret não dar voltas à toa.
+HiveTracking.java
+Função. Geometria do campo: poses iniciais, locais fixos, pontos de mira, AprilTags e o ângulo que a turret precisa ter.
+StartPose
+	Aliança
+	x
+	y
+	heading
+	Uso
+	RED_DOWN
+	Vermelha
+	56
+	9
+	90°
+	Pose inicial
+	RED_UP
+	Vermelha
+	56
+	132,5
+	−90°
+	Pose inicial
+	RED_PARK
+	Vermelha
+	15
+	95
+	0°
+	TeleOp e AutoPath
+	RED_MIDDLE
+	Vermelha
+	70,7
+	117,7
+	0°
+	AutoPath
+	BLUE_DOWN
+	Azul
+	82
+	9
+	90°
+	Pose inicial
+	BLUE_UP
+	Azul
+	84
+	132,5
+	−90°
+	Pose inicial
+	BLUE_PARK
+	Azul
+	130
+	45,5
+	180°
+	TeleOp e AutoPath
+	BLUE_MIDDLE
+	Azul
+	70,7
+	23,5
+	0°
+	AutoPath
+	
+
+Alvo
+	Ponto de mira (x, y)
+	AprilTags
+	Vermelho baixo
+	(58; 56,5)
+	30–33
+	Vermelho cima
+	(58; 82)
+	34–37
+	Azul baixo
+	(84; 59)
+	38–41
+	Azul cima
+	(84; 84)
+	42–45
+	Como funciona. O construtor escolhe os dois alvos da aliança e calcula a linha divisória entre eles. update(x, y) troca de alvo quando o robô cruza essa linha com folga de 3 in. turretAxis considera o eixo da turret 24,8 cm à frente do centro do robô. turretAngleDeg e turretAngleToTagDeg dão o ângulo da turret para o alvo ou para uma tag específica.
+Atenção. distanceToHive e distanceFromTurretToHive existem, mas os OpModes de partida usam a distância da Limelight. Só existe field map para as tags vermelhas.
+TurretTracking.java
+Decide o ângulo-alvo juntando odometria e visão. Calcula o ângulo pela odometria, guarda um histórico do ângulo da turret e, para cada frame novo da Limelight, compara o ângulo medido de cada tag do alvo com o esperado, já descontando a latência. A média dessas diferenças vira o bias, filtrado com alpha = 0,6. Entra em TRACK após 3 frames bons e volta a ODO após 300 ms sem medida, mantendo o bias. Alvo final = ângulo da odometria + bias. Se receber null como resultado, fica só na odometria.
+VisionPoseCorrector.java
+Corrige a pose do Pinpoint com o botpose (MegaTag1) da Limelight. Guarda 1 s de histórico, filtra medidas ruins (registrando o motivo em status), converte a pose da câmera do referencial FTC para o do Pedro, desconta a turret e aplica 70% da média das inovações a cada 4 s, quando autorizado.
+Atenção. O parâmetro turretVelDegPerSec deveria receber a velocidade da turret. As TeleOps e os autônomos [main] passam corrector.getTurnDegPerSec(), que é a velocidade de giro do robô; só o TrackingOnChassi [Test] passa o valor certo (turret.velDegPerSec).
+TurretTunning.java
+OpMode "TurretTuning" para ajustar a turret a motor: A/B fazem rampa de potência para medir kS, Back grava o kS, RB/LB ligam e desligam o controle, X/Y/RT mandam alvos de +30°, −30° e 0°, D-Pad ajusta kP e kD. Os valores não são salvos ao reiniciar o app.
+4.4 LEDs (Mech/Led/)
+Existe nas duas branches; os OpModes de teste estão só na Test.
+Arquivo
+	Hardware
+	O que faz
+	RGB_Indicator.java
+	Indicator (Servo)
+	Indicador RGB controlado por posição de servo: vermelho 0,277, laranja 0,321, amarelo 0,388, verde 0,5, azul 0,611 (sem método para azul) e desligado 0. setColor(off, laranja, amarelo, verde, vermelho).
+	Prism.java
+	prism (goBILDA Prism, I2C)
+	Fita de LED: setColor(azul, amarelo, vermelho, verde, off, up, down) escolhe uma cor sólida e muda o brilho de 10 em 10 (borda de subida). Só manda pelo I2C quando cor ou brilho mudam, para não travar o loop.
+	GoBildaPrismDriver, PrismAnimations, ColorPrism, Direction
+	—
+	Código do fabricante (licença MIT, Base 10 Assets): driver I2C, animações e cores prontas. Não deve ser alterado.
+	Atenção. Em RGB_Indicator.setColor, se vários parâmetros forem verdadeiros, vale o último testado; "desligado" tem a maior prioridade. Nenhum OpMode de partida usa LEDs ainda.
+4.5 Visão por webcam (Mech/c270/)
+PollenDetector.java
+Função. Processador de visão (OpenCV) que detecta POLLEN amarelo com a webcam Logitech C270 e calcula o desvio horizontal (Tx) do maior grupo.
+Como funciona. Por frame: converte RGB → HSV e filtra o amarelo (H 15–35, S ≥ 195, V ≥ 100); limpa ruído com abertura e fechamento; transforma cada mancha redonda em um pólen e tenta separar manchas não redondas em várias bolas (distanceTransform); agrupa pólens próximos (até 80 px) com Union-Find; elege o maior grupo (em empate, o de maior pólen, ou seja, o mais perto); e calcula o Tx em graus pelo modelo pinhole, usando a calibração da câmera quando existe (senão, FOV de 42,5°). O resultado é publicado como um objeto imutável, seguro entre a thread da câmera e a do OpMode.
+Relações. Hoje só é usado pelo TestPollenTracking.
+TestPollenTracking.java
+OpMode "TestPollenTracking": abre a Webcam 1 em 640×480, roda o detector já no INIT e permite ajustar os parâmetros ao vivo. Não mexe em motores. Controles: gamepad1: D-Pad ↕ distância de agrupamento (±5 px), D-Pad ↔ área mínima (±25), RB/LB H mínimo, Y/A H máximo, B/X S mínimo. gamepad2: D-Pad ↕ redondeza mínima, D-Pad ↔ fator de separação.
+Functions.java (@Disabled)
+OpMode "C270" de AprilTag com VisionPortal. Usa a classe AprilTagSingleDetection; se ela não existir no SDK 12.0.0, o projeto inteiro deixa de compilar, mesmo com @Disabled (não confirmado).
+4.6 TeleOps: evolução dos controles separados para o controle unificado
+TeleOp_RED.java e TeleOp_BLUE.java representam a versão anterior do controle: havia um arquivo para cada aliança, com configurações próprias. Essa duplicação foi substituída conceitualmente pelo FinalTeleOp, que seleciona pose e aliança a partir do estado deixado pelo autônomo. O mapeamento histórico permanece descrito na seção 5 como referência da evolução.
+Diferenças entre as duas. O nome no Driver Station, a pose inicial (RED_PARK ou BLUE_PARK, que define aliança, alvo inicial e pipeline) e o divisor da potência manual da turret: ÷5 no vermelho e ÷4 no azul.
+Como funciona.
+1. Init: ativa o bulk caching, cria HiveTracking, Pinpoint (via PinpointConf) na pose inicial, TurretController, TurretTracking, VisionPoseCorrector e Shooter; inicializa os demais mecanismos e liga a Limelight no pipeline da aliança.
+2. Loop: distância da Limelight → tabela de tiro; chassi; Pinpoint e heading acumulado; correção de pose (com Y); escolha do alvo; turret (automática ou manual); feeder; hood (só com a mira ligada); shooter e midtake; gate com atraso de 1,5 s.
+3. Fim: desliga a Limelight, para o hood e zera a turret.
+Atenção.
+* O loop chama telemetry.addData("Turret Travada", ...), mas nunca telemetry.update(). Em LinearOpMode isso normalmente impede que o dado apareça (inferência).
+* A rampa só é inicializada em 0,5; nenhum botão a move.
+* O mesmo botão (Y) libera a visão na mira e autoriza a correção de pose. Não dá para usar um sem o outro.
+* As TeleOps usam Chassi (robot-centric); FieldCentric, AutoPath, sensor de cor e LEDs ainda não foram integrados nelas.
+4.7 Pedro Pathing e navegação (Autonomo/pedro/)
+Constants.java
+Função. Configuração única do Follower do Pedro Pathing 3.0.
+* Chassi: mesmos nomes de motores do Chassi, com direções opostas às dele: frontLeft REVERSE, backLeft FORWARD, frontRight REVERSE, backRight REVERSE. O comentário explica: no Chassi, a frente física é potência negativa; no Pedro, precisa ser positiva.
+* Localizador: Pinpoint pinpoint, pod swingarm, offsets X = −5,7817 in e Y = 7,1756 in, ambos FORWARD.
+* Foresight: ganhos de translação (com troca a 2,5), coast, brake, heading e frenagem, além das velocidades e desacelerações medidas.
+Relações. Autônomos Pedro [main]; TestFieldCentric, TestFieldAutoPath, TesteAutoPath e podsTest [Test].
+AutoPath.java
+Função. Leva o robô, durante a TeleOp, da pose atual até um de até 8 locais fixos, contornando o meio do campo.
+Local
+	Pose
+	Botão nos testes
+	L1
+	RED_PARK (15; 95)
+	D-Pad esquerda
+	L2
+	BLUE_PARK (130; 45,5)
+	D-Pad direita
+	L3
+	RED_MIDDLE (70,7; 117,7)
+	D-Pad baixo
+	L4
+	BLUE_MIDDLE (70,7; 23,5)
+	D-Pad cima
+	L5–L8
+	sem coordenada (botão ignorado)
+	—
+	Como funciona.
+* GoToPosition(b1..b8) dispara só na borda de subida do botão. Calcula a rota e manda um único path com várias retas, mantendo o heading do momento do clique (.constant(atual)).
+* rota(...) monta o menor caminho passando pelos quatro cantos da arena (Dijkstra), sem cruzar uma zona proibida no meio (x e y entre 30 e 112, valores marcados no código como estimativa). Cada reta é testada contra a zona com o algoritmo de Liang-Barsky. Se o robô estiver dentro da zona, sai pelo MIDDLE mais próximo. De um MIDDLE ao outro, vai reto por baixo da hive.
+* HoldPosition(follower, pose, xAlvo, yAlvo, x, y): se o robô estiver a mais de 3 in do alvo em X e em Y, manda uma reta da posição atual até a pose guardada; senão, chama follower.hold(pose).
+Atenção.
+* A condição do HoldPosition usa E (&&): se o robô for empurrado só em um eixo, ele não refaz o caminho e depende apenas do hold. Pela intenção, provavelmente deveria ser OU (inferência).
+* Enquanto estiver longe, HoldPosition cria e segue um path novo a cada loop, o que reinicia o trajeto o tempo todo (inferência; efeito não testado).
+* O destino dos locais tem heading, mas o robô chega com o heading do clique (comportamento intencional, segundo o comentário).
+Tuning.java
+Registra os tuners do Pedro (Mecanum, Pinpoint, Foresight e Tests), que vêm prontos da biblioteca na pasta procedures/. Detalhe: Foresight e Tests usam o localizador de PinpointConf, não o de Constants.
+Autônomos Ivy (Autonomo/pedro/Ivy/) [main]
+Arquivo
+	OpMode
+	Resumo
+	RedDown/RedDownMech.java
+	RedDown
+	Vermelho baixo com mecanismos; 3 caminhos e 4 ATOs.
+	RedDown/SoloRedDownMech.java
+	SoloRedDownWithMech
+	Versão longa: 5 caminhos e 7 ATOs.
+	RedUp/RedUpMech.java
+	RedUpWithMech
+	Vermelho cima: 3 caminhos e 4 ATOs.
+	BlueUp/BlueUpMech.java
+	BlueUp
+	Azul: 5 caminhos e 7 ATOs, poses espelhadas com mirrorX(70.75).mirrorY(70.75).
+	RedDown/RedFlower.java
+	RedDownTakeGoFlower (@Disabled)
+	Só movimento, 6 caminhos.
+	RedDown/SoloRedDown.java
+	SoloRedDown (@Disabled)
+	Só movimento, 5 caminhos.
+	Ivy_model.java
+	Ivy_model (@Disabled)
+	Modelo para novos autônomos, com sequência única e conversão correta do heading para graus.
+	Os quatro ativos têm a mesma estrutura: init cria o follower e os mecanismos, fecha a rampa e liga a Limelight; start agenda os ATOs; loop roda follower.update(), Scheduler.execute() e AtualizarMech(); stop desliga turret e Limelight. As sequências e os pontos de atenção estão na seção 6.
+4.8 Testes, tuning e utilitários
+Branch Test (Testes/)
+TestFieldCentric.java — OpMode "Teste Ultimate Moviment". Cria o Follower pelo Constants e o FieldCentric, e define a frente do piloto no INIT. A alterna entre FIELD e ROBOT-centric; options reseta a frente do piloto.
+TestFieldAutoPath.java — OpMode "AutoPath&FieldCentric", junção do teste de AutoPath com o de field-centric. Começa em RED_DOWN com bulk caching. D-Pad chama os locais L1–L4, A liga a trava (HoldPosition), B alterna FIELD/ROBOT (começa em ROBOT), options reseta a frente. A ordem de prioridade é: trava → analógico → parado. O follower só volta a "manual parado" quando nenhum D-Pad está pressionado e não há path ativo, o que evita cancelar o path ao soltar o botão.
+TesteAutoPath.java — OpMode "Teste AutoPath", primeira versão do teste acima. follower.manual() sem argumentos é o getter do modo, então a condição mexeu || follower.manual() tende a mandar comando manual em todo loop e cancelar o path (inferência); o comentário "A=L1, B=L2" está desatualizado.
+TestColorSensor.java — OpMode "Test Color sensor". Ganho 2. A inverte a contagem (descontar), options zera, D-Pad ↕ ajusta o hue mínimo, D-Pad ↔ o máximo, X/B a saturação. Atenção: a saturação vai de 0 a 1, mas cada clique muda 0,5, o que é grosso demais para ajuste fino.
+TestLedColorSensor.java — OpMode "Led&ColorSensor". Liga o contador de bolas ao indicador RGB, com ganho 0,5 e faixa fixa (hue 40–70, saturação 0,5): 0 bolas = apagado, 1 = vermelho, 2 = laranja, 3 = amarelo, 4 = verde. A inverte a contagem, options zera. Não tem telemetria. Atenção: o ganho (0,5) é diferente do usado no TestColorSensor (2), então os limites achados num teste podem não valer no outro.
+testing_led.java — OpMode "Led - Test". Testa o indicador RGB (gamepad2 B/Y/A/X, gamepad1 analógico esquerdo = desligado) e a fita Prism (gamepad1 A azul, Y verde, X vermelho, B amarelo, D-Pad ↕ brilho). Mostra firmware e número de LEDs da Prism. Atenção: se a Prism não estiver configurada, mostra o erro, mas depois chama prism.clearAllAnimations() mesmo assim e para com NullPointerException.
+TestTrackingOnChassi.java — OpMode "TrackingOnChassi", a bancada mais completa da mira. A (interruptor) liga o tracking pela odometria, B liga a visão na mira, X aplica a correção de pose (desligado, só mede), RT/LT giram a turret no manual. Começa em RED_UP. É o único OpMode que passa a velocidade real da turret ao corretor.
+TunningShooters.java (em PIDS/ na main) — OpMode "Shooter PIDF Tuning", construído sobre Shooter e MidTake. B (interruptor) liga os dois na mesma velocidade-alvo (começa em 1455). gamepad1 ajusta o shooter (D-Pad ↕ P ±0,5, ↔ F ±0,5; A/Y alvo ±20). gamepad2 ajusta o midtake. Desligado, mantém os coeficientes com velocidade 0.
+TesteConsumo.java — OpMode "Teste de consumo": liga 8 motores a 0,9 e 4 servos contínuos a 1 ao mesmo tempo e mostra tensão, resultado e status da Limelight e a pose. Usa nomes genéricos (motor1…motor8, servo1…servo4), então precisa de uma configuração própria no Driver Station. Nunca atualiza o Pinpoint (X e Y não mudam) e chama getStatus() (HTTP bloqueante) em todo loop.
+podsTest.java — OpMode "PodsTest": configura o Pinpoint com os offsets de Constants e mostra encoders brutos, posição e velocidades. A zera posição e IMU.
+testMotor.java — OpMode "TestMotor": A, B, X e Y ligam cada motor do chassi a 0,5, para conferir fiação e sentido.
+testingBore.java (@Disabled) — OpMode "Test_Bore": mostra a posição do encoder ligado na porta do motor "motor" (o Through Bore, pela telemetria "GIRO PELO BORE").
+Branch main
+PIDS/RobotPID.java — PID genérico de ângulo (normaliza o erro para ±180°, zona morta de 2,86°, integral limitada a ±0,05, saída a ±0,9). Nenhum arquivo usa esta classe.
+Another_Codes/Moviment.java — "Movimento Mecanum": só dirige com Chassi. Atenção: passa y = +left_stick_y (sem o sinal de menos), então frente e ré ficam trocadas em relação aos outros OpModes.
+5. Controles manuais
+5.1 Evolução do controle por aliança para o FinalTeleOp
+Na etapa anterior, TeleOp RED e TeleOp BLUE mantinham inicialização e ajustes por aliança em OpModes distintos. No fluxo atual, FinalTeleOp recebe a pose final e a aliança salvas pelo autônomo e reúne o controle manual em uma única implementação. As entradas abaixo registram o mapeamento dos controles separados na versão anterior; o FinalTeleOp atual usa os gamepads 1 e 2 conforme os mecanismos e ações descritos em seu loop.
+Inicialização. Ao apertar Init, o robô assume que está na pose de PARK da aliança, liga a Limelight no pipeline do alvo inicial e inicializa os mecanismos. Nada se move até o Start.
+Entrada
+	Ação
+	Mecanismo
+	Observações
+	Analógico esquerdo X
+	Movimento lateral
+	Chassi
+	Invertido dentro de Chassi.drive.
+	Analógico esquerdo Y
+	Frente / trás
+	Chassi
+	Usa −stick, então "para cima" = y positivo.
+	Analógico direito X
+	Giro
+	Chassi
+	Invertido dentro de Chassi.drive; curva de 4ª potência.
+	B (interruptor, começa LIGADO)
+	Mira automática da turret
+	TurretTracking → TurretController
+	Ao religar, zera o estado do tracking. Desligado, a turret fica manual e o hood para.
+	Y (segurar)
+	Libera a visão na mira e autoriza a correção de pose
+	TurretTracking, VisionPoseCorrector
+	Solto, a mira usa só odometria e o corretor só mede. Mesmo segurando, só corrige a cada 4 s e com 3 medidas boas.
+	RT − LT
+	Giro manual da turret
+	TurretController
+	Só com B desligado. Potência = (RT − LT) ÷ 5 no vermelho e ÷ 4 no azul.
+	A (interruptor)
+	Liga/desliga shooter e midtake
+	Shooter, MidTake, GateServo
+	Shooter na velocidade da tabela; midtake a 1578. O gate abre 1,5 s depois de ligar e fecha ao desligar.
+	RB
+	Feeder para frente (0,8)
+	Feeder
+	Tem prioridade sobre LB.
+	LB
+	Feeder ao contrário (−0,8)
+	Feeder
+	—
+	Comportamentos automáticos. A troca entre alvo "cima" e "baixo" segue o Y do robô, e o pipeline da Limelight acompanha. A velocidade do shooter é recalculada pela distância a cada loop (quando dá NaN, fica o último valor válido, começando em 0). O hood roda o PID com a mira ligada, mas fica parado porque a tabela não tem valores de hood.
+Travas e limites. A turret não passa de ±400°. Shooter e turret compensam a tensão da bateria. O gate só abre com o shooter ligado há mais de 1,5 s.
+Ponto de atenção para os pilotos. Com tudo no mesmo controle, uma única pessoa dirige, mira, alimenta e atira.
+5.2 Testes de movimentação [Test]
+Entrada
+	AutoPath&FieldCentric
+	Teste Ultimate Moviment
+	Analógico esquerdo
+	Movimento (interrompe o path)
+	Movimento (x = direita do piloto, y = frente)
+	Analógico direito X
+	Giro
+	Giro
+	D-Pad ← → ↓ ↑
+	Vai até RED_PARK, BLUE_PARK, RED_MIDDLE, BLUE_MIDDLE
+	—
+	A (interruptor)
+	Trava a posição atual
+	Alterna FIELD / ROBOT
+	B (interruptor)
+	Alterna FIELD / ROBOT (começa ROBOT)
+	—
+	options
+	Reseta a frente do piloto
+	Reseta a frente do piloto
+	5.3 Testes de sensor de cor e LED [Test]
+OpMode
+	Controles (gamepad1)
+	Test Color sensor
+	A inverte a contagem · options zera · D-Pad ↕ hue mínimo · D-Pad ↔ hue máximo · X/B saturação
+	Led&ColorSensor
+	A inverte a contagem · options zera
+	Led - Test
+	A/Y/X/B cor da Prism · D-Pad ↕ brilho · analógico esquerdo desliga · gamepad2 B/Y/A/X cor do indicador
+	6. Rotinas autônomas [main]
+Só a main tem autônomos: quatro autônomos Pedro ativos com mecanismos e três rotinas desativadas. Não existe seletor: cada posição ou estratégia é um OpMode separado.
+6.1 Como uma rotina Pedro roda
+* Init: Scheduler.reset(), Constants.create(hardwareMap), setPose(START); cria turret, corretor e mecanismos, fecha a rampa e liga a Limelight.
+* Start: agenda os comandos Ivy (follow, waitMs, waitUntil, instant, hold, sequential, parallel).
+* Loop: follower.update() → Scheduler.execute() → AtualizarMech(), que repete a lógica de mira e tiro da TeleOp comandada pelas flags Tracking, Shooting, Feeding, USING_VISION e CORRECTING_POSE.
+* Fim: ao parar o OpMode, stop() desliga a mira e a Limelight.
+6.2 Pontos de atenção comuns
+1. Os ATOs podem rodar ao mesmo tempo. Os autônomos ativos passam vários comandos soltos para schedule(...), enquanto o modelo usa um único sequential(...). Pela fonte do Ivy consultada (branch pedro3), isso agenda tudo de uma vez: cada follow substituiria o anterior e as esperas não segurariam os ATOs seguintes. O comportamento exato da versão 1.1.1 não foi conferido.
+2. hold(follower) segura a pose do Start. Na mesma fonte, a pose é lida quando o comando é criado, ou seja, dentro de start().
+3. Instants dentro de parallel não esperam uns pelos outros. Em Flower(false), waitMs(860), Flower(true), os dois Flower rodam juntos.
+4. Heading em radianos tratado como graus. AtualizarMech() usa pose.heading() sem Math.toDegrees e repassa para corretor, tracking e hive, que esperam graus (confirmado no código; efeito na mira não medido).
+5. Pose inicial diferente do início dos caminhos em três das quatro rotinas (detalhes abaixo).
+As sequências abaixo descrevem a ordem escrita no código. Pelos pontos 1 e 2, ela pode não ser a ordem executada.
+6.3 RedDown (RedDownMech.java)
+Início. START = RED_DOWN (56; 9; 90°); o primeiro caminho começa em (57; 8; 90°). A pose inicial bate com o caminho (diferença de cerca de 1,4 in).
+1. ATO 1: segue reta até (57; 26,5) e liga Shooting e Feeding.
+2. Espera 300 ms.
+3. ATO 2: desliga tiro, alimentação, correção e visão; abre a rampa; curva até (15,31; 59,10).
+4. Espera a Limelight ter resultado válido.
+5. ATO 3 (2 s): liga tiro, alimentação, correção e visão; hold.
+6. ATO 4: desliga tudo; reta até (11,87; 98,78); fecha e reabre a rampa.
+6.4 SoloRedDownWithMech (SoloRedDownMech.java)
+Início. START = RED_DOWN (56; 9; 90°), mas o primeiro caminho começa em (56; 9; 180°): há 90° de diferença de heading no início (confirmado no código; efeito no robô não testado).
+1. ATO 1: reta até (11,6; 9), liga tiro e alimentação.
+2. Espera 300 ms.
+3. ATO 2: desliga tudo, abre a rampa, curva até (46,40; 129,49).
+4. Espera Limelight válida.
+5. ATO 3 (2 s): tiro, alimentação, correção e visão ligados; hold.
+6. ATO 4: desliga tudo; curva até (12,07; 46,67); fecha e reabre a rampa.
+7. ATO 5 (sequencial): alimenta por 2 s, fecha a rampa, reta até (57,03; 14,59).
+8. Espera Limelight válida.
+9. ATO 6 (800 ms): tiro e correção ligados, visão desligada; hold.
+10. ATO 7 (sequencial): desliga tudo; curva até (9,2; 96,6); hold.
+6.5 RedUpWithMech (RedUpMech.java)
+Início. START = RED_DOWN (56; 9; 90°), mas os caminhos começam no alto do campo, em (59,99; 132,93), a cerca de 124 in. O mais provável é que o START devesse ser RED_UP (inferência).
+1. ATO 1: curva até (47,04; 129,23), liga o tiro e abre a rampa.
+2. Espera Limelight válida.
+3. ATO 2 (sequencial): hold, liga a alimentação, espera 1,5 s.
+4. ATO 3: fecha a rampa, desliga tiro, alimentação e correção; reta até (47,00; 121,71).
+5. ATO 4 (sequencial): curva até (11,70; 114,19); hold.
+6.6 BlueUp (BlueUpMech.java)
+Início. START = BLUE_PARK (130; 45,5; 180°). Os caminhos são escritos com pontos que já estão do lado azul (o início em (85,5; 9) é o espelho do vermelho (56; 9)) e depois passam por mirrorX(70.75).mirrorY(70.75).
+Ponto crítico. Se o espelhamento funcionar como reflexão em torno de 70,75, o espelho em X leva os pontos de volta para o lado vermelho e o espelho em Y os inverte verticalmente: o caminho 1 sairia de (56; 132,5), a posição RED_UP, a cerca de 114 in do START. É uma inferência forte, mas a semântica de PoseFactory.mirrorX/mirrorY não foi confirmada na biblioteca.
+A sequência de ATOs é igual à do SoloRedDownWithMech (seção 6.4).
+6.7 Rotinas desativadas
+* RedDownTakeGoFlower e SoloRedDown (@Disabled): só movimento, em um único sequential(...), então a ordem é garantida.
+* Ivy_model (@Disabled): modelo com mecanismos, sequência única e heading convertido corretamente para graus. Usa (56; 9; 180°) para a posição que HiveTracking chama de 90°.
+7. Mecanismos e subsistemas
+Subsistema
+	Arquivos
+	Hardware
+	TeleOp [main]
+	Autônomo [main]
+	Testes [Test]
+	Tração
+	Chassi, FieldCentric, Constants
+	4 motores do chassi
+	Analógicos (Chassi)
+	Caminhos Pedro via Ivy
+	Field/robot-centric pelo Follower
+	Localização
+	PinpointConf, Constants, VisionPoseCorrector
+	pinpoint, limelight
+	Pinpoint todo loop; correção segurando Y
+	Pinpoint do follower; correção pela flag
+	TrackingOnChassi, podsTest
+	Turret e mira
+	Turret/*, LimeLight
+	turretMotor, limelight
+	B liga/desliga; Y libera a visão
+	Flags Tracking e USING_VISION
+	TrackingOnChassi
+	Lançador
+	Shooter, MidTake, GateServo, HoodServo, ValuesToShoot
+	shooter, midTake, gateServo, hoodServo
+	A liga/desliga
+	Flag Shooting
+	Shooter PIDF Tuning
+	Alimentação
+	Feeder
+	feeder
+	RB / LB
+	Flag Feeding
+	—
+	Rampa
+	RampServo
+	rightRampServo
+	Só inicializada
+	Flower(true/false)
+	—
+	Contagem de bolas
+	ColorSensor / Color_Sensor
+	colorSensor
+	—
+	—
+	Test Color sensor, Led&ColorSensor
+	Sinalização
+	Led/*
+	Indicator, prism
+	—
+	—
+	Led - Test, Led&ColorSensor
+	Navegação assistida
+	AutoPath
+	Chassi via Pedro
+	—
+	—
+	AutoPath&FieldCentric, Teste AutoPath
+	Visão de POLLEN
+	c270/PollenDetector
+	Webcam 1
+	—
+	—
+	TestPollenTracking (as duas)
+	Turret e mira, em conjunto. A HiveTracking traduz a pose no ângulo que a turret deveria ter. O TurretTracking soma o erro que a Limelight enxerga nas tags (bias). O TurretController escolhe o equivalente mais próximo dentro de ±400° e calcula a potência. Quando o VisionPoseCorrector corrige a pose, avisa o tracking para zerar o bias e não corrigir duas vezes. Como a Limelight fica na turret, o corretor desconta o ângulo da turret no instante de cada foto.
+Lançador, em conjunto. A distância vem da Limelight e entra na tabela, que devolve velocidade do shooter e posição do hood. Shooter e midtake giram juntos e o gate abre depois do tempo de aceleração. Hoje o hood não se move (tabela sem valores) e a distância é afetada pelo uso de graus em Math.sin.
+Movimentação, em conjunto [Test]. FieldCentric e AutoPath mandam comandos para o mesmo Follower do Pedro, que também cuida da odometria. O piloto dirige na perspectiva dele e, com um botão, deixa o robô ir sozinho até um local fixo; mexer no analógico devolve o controle.
+Contagem e sinalização [Test]. O sensor de cor conta as bolas que passam (0 a 4) e o indicador RGB mostra a quantidade em cores, para o piloto saber quantas bolas o robô carrega (inferência sobre o objetivo).
+Parâmetros que mais influenciam. TurretConfig, Constants, PinpointConf, ValuesToShoot, faixas do sensor de cor, poses de HiveTracking e os nomes de hardware.
+8. Relações entre os arquivos
+O núcleo é a cadeia de mira (HiveTracking → TurretTracking → TurretController), com o VisionPoseCorrector antes dela. TeleOps e autônomos usam as mesmas classes; muda só quem decide as ações.
+FLUXO DE MIRA E TIRO (TeleOp, autônomos e TrackingOnChassi)
+
+Pinpoint ──► VisionPoseCorrector ──► HiveTracking ──► TurretTracking ──► TurretController ──► turretMotor
+(pose)      (pode corrigir a pose)  (alvo + ângulo)  (+ bias da visão)  (potência)
+                   ▲                                        ▲
+LimeLight ──────────┴────────────────────────────────────────┘
+   │
+   └──► getDistance() ──► ValuesToShoot ──► Shooter (velocidade)
+                                       └──► HoodServo (posição; hoje NaN)
+
+FLUXO DE MOVIMENTAÇÃO [Test]
+
+Gamepad ──► FieldCentric ──┐
+D-Pad   ──► AutoPath ──────┼──► Follower (Constants) ──► 4 motores do chassi
+Trava   ──► HoldPosition ──┘          │
+                                     └──► Pinpoint (pose)
+
+FLUXO DE CONTAGEM [Test]
+
+colorSensor ──► Color_Sensor.CountBall() ──► RGB_Indicator (cor = quantidade)
+Dependências importantes.
+* TurretTracking depende de TurretController, HiveTracking e TurretConfig.
+* VisionPoseCorrector escreve direto na pose do localizador recebido (TeleOp ou follower) e usa o offset da turret de HiveTracking.
+* HoodServo depende de Feeder.getHoodPos() para saber onde o hood está.
+* AutoPath e FieldCentric dependem do follower de Constants; AutoPath também usa HiveTracking.StartPose.
+* Prism depende do driver GoBildaPrismDriver e de PrismAnimations.
+* PollenDetector, RobotPID, IMU_Initializer, FlowerServo e o sensor de cor não são usados por nenhum OpMode de partida.
+OpMode
+	Branch
+	Mira
+	Coleta e tiro
+	Outras classes
+	TeleOp RED / BLUE
+	main
+	TurretTracking, TurretController, HiveTracking, VisionPoseCorrector
+	Shooter, MidTake, Feeder, GateServo, HoodServo, RampServo, LimeLight, ValuesToShoot
+	Chassi, TurnOn_TurnOff, PinpointConf
+	RedDown, SoloRedDownWithMech, RedUpWithMech, BlueUp, Ivy_model
+	main
+	idem
+	idem
+	Constants
+	Shooter PIDF Tuning
+	as duas
+	—
+	Shooter, MidTake
+	TurnOn_TurnOff
+	TurretTuning
+	as duas
+	TurretController, TurretConfig
+	—
+	—
+	TestPollenTracking
+	as duas
+	—
+	—
+	PollenDetector
+	Movimento Mecanum
+	main
+	—
+	—
+	Chassi
+	TrackingOnChassi
+	Test
+	TurretTracking, TurretController, HiveTracking, VisionPoseCorrector
+	LimeLight
+	Chassi, PinpointConf, TurnOn_TurnOff
+	AutoPath&FieldCentric
+	Test
+	—
+	—
+	AutoPath, FieldCentric, Constants, HiveTracking, TurnOn_TurnOff
+	Teste Ultimate Moviment
+	Test
+	—
+	—
+	FieldCentric, Constants, TurnOn_TurnOff
+	Teste AutoPath
+	Test
+	—
+	—
+	AutoPath, Constants, HiveTracking, TurnOn_TurnOff
+	Test Color sensor
+	Test
+	—
+	—
+	Color_Sensor, TurnOn_TurnOff
+	Led&ColorSensor
+	Test
+	—
+	—
+	Color_Sensor, RGB_Indicator, TurnOn_TurnOff
+	Led - Test
+	Test
+	—
+	—
+	RGB_Indicator, GoBildaPrismDriver, PrismAnimations
+	PodsTest
+	Test
+	—
+	—
+	Constants (offsets)
+	TestMotor, Teste de consumo
+	Test
+	—
+	hardware direto
+	LimeLight e PinpointConf (só o de consumo)
+	9. Índice rápido de consulta
+Arquivo
+	Branch
+	Tipo
+	Função principal
+	Seção
+	TeleOperados/TeleOp_RED.java, TeleOp_BLUE.java
+	main
+	Controle manual (desativado)
+	TeleOps de partida
+	4.6, 5.1
+	Autonomo/pedro/Ivy/** (RedDownMech, SoloRedDownMech, RedUpMech, BlueUpMech)
+	main
+	Autônomo
+	Rotinas com mecanismos
+	6.3–6.6
+	Ivy/RedDown/RedFlower.java, SoloRedDown.java, Ivy/Ivy_model.java
+	main
+	Autônomo (desativado)
+	Só movimento / modelo
+	6.7
+	Autonomo/pedro/AutoPath.java
+	as duas
+	Navegação
+	Ir até pontos fixos e travar posição
+	4.7
+	Autonomo/pedro/Constants.java
+	as duas
+	Configuração
+	Follower do Pedro
+	4.7
+	Autonomo/pedro/Tuning.java
+	as duas
+	Tuning
+	Calibração do Pedro
+	4.7
+	Chassi.java
+	as duas*
+	Mecanismo
+	Tração mecanum robot-centric
+	4.1
+	FieldCentric.java
+	as duas*
+	Mecanismo
+	Tração field-centric pelo Pedro
+	4.1
+	Shooter.java
+	as duas*
+	Mecanismo
+	Flywheel com PIDF e bateria
+	4.1
+	MidTake.java
+	as duas*
+	Mecanismo
+	Motor junto do shooter
+	4.1
+	Feeder.java
+	as duas*
+	Mecanismo
+	Alimentação; lê o encoder do hood
+	4.1
+	Mech/ValuesToShoot.java
+	as duas
+	Configuração
+	Tabela distância → tiro
+	4.1
+	Mech/LimeLight.java
+	as duas
+	Sensor
+	Pipelines, resultados e distância
+	4.1
+	Mech/ColorSensor.java / Mech/Color_Sensor.java
+	main / Test
+	Sensor
+	Detecção e contagem de bolas
+	4.1
+	Mech/PinpointConf.java
+	as duas
+	Configuração
+	Pinpoint da TeleOp
+	4.1
+	Mech/TurnOn_TurnOff.java, IMU_Initializer.java
+	as duas
+	Utilitário
+	Interruptor / IMU (sem uso)
+	4.1
+	Mech/Servos/*.java (4)
+	as duas
+	Mecanismo
+	Gate, hood, rampa, flower
+	4.2
+	Mech/Servos/ToTurret/*.java (3)
+	as duas
+	Turret a servo
+	Primeira versão da turret
+	4.3
+	Mech/Turret/TurretConfig.java
+	as duas
+	Configuração
+	Ganhos e limites da turret
+	4.3
+	Mech/Turret/TurretController.java
+	as duas
+	Mecanismo
+	Potência da turret
+	4.3
+	Mech/Turret/TurretTracking.java
+	as duas
+	Mira
+	Ângulo-alvo com bias da visão
+	4.3
+	Mech/Turret/HiveTracking.java
+	as duas
+	Mira / configuração
+	Poses, alvos e tags
+	4.3
+	Mech/Turret/VisionPoseCorrector.java
+	as duas
+	Localização
+	Corrige o Pinpoint com a visão
+	4.3
+	Mech/Turret/TurretTunning.java
+	as duas
+	Ferramenta
+	Tuning da turret
+	4.3
+	Mech/Led/RGB_Indicator.java, Prism.java
+	as duas
+	Sinalização
+	Indicador RGB e fita Prism
+	4.4
+	Mech/Led/GoBildaPrismDriver.java, PrismAnimations.java, ColorPrism.java, Direction.java
+	as duas
+	Biblioteca do fabricante
+	Driver da fita Prism
+	4.4
+	Mech/c270/PollenDetector.java
+	as duas
+	Visão
+	Detecção de POLLEN com OpenCV
+	4.5
+	Mech/c270/TestPollenTracking.java
+	as duas
+	Ferramenta
+	Teste e ajuste do detector
+	4.5
+	Mech/c270/Functions.java
+	as duas
+	Teste (desativado)
+	AprilTag pela webcam
+	4.5
+	Testes/TestFieldCentric.java
+	Test
+	Ferramenta
+	Teste de field-centric
+	4.8
+	Testes/TestFieldAutoPath.java
+	Test
+	Ferramenta
+	Field-centric + AutoPath + trava
+	4.8
+	Testes/TesteAutoPath.java
+	Test
+	Ferramenta
+	Primeiro teste do AutoPath
+	4.8
+	Testes/TestColorSensor.java, TestLedColorSensor.java, testing_led.java
+	Test
+	Ferramenta
+	Sensor de cor e LEDs
+	4.8
+	Testes/TestTrackingOnChassi.java
+	Test
+	Ferramenta
+	Bancada completa da mira
+	4.8
+	Testes/TesteConsumo.java, podsTest.java, testMotor.java, testingBore.java
+	Test
+	Ferramenta
+	Consumo, odometria, motores e encoder
+	4.8
+	PIDS/TunningShooters.java / Testes/TunningShooters.java
+	main / Test
+	Tuning
+	PIDF de shooter e midtake
+	4.8
+	PIDS/RobotPID.java
+	main
+	Utilitário (sem uso)
+	PID de ângulo
+	4.8
+	Another_Codes/Moviment.java
+	main
+	TeleOp simples
+	Movimento
+	4.8
+	* Em Mech/ImportantMech/ na main e em Mech/ na Test.
+Nomes de hardware (precisam bater com a configuração do robô): leftFront, leftBack, rightFront, rightBack, shooter, midTake, feeder, turretMotor, gateServo, hoodServo, rightRampServo, pinpoint, limelight, colorSensor, Indicator, prism. Em testes: imu, FlowerServo, TurretServo, Webcam 1, motor1–motor8, servo1–servo4.
+10. Conclusão geral
+Visão geral. O software organiza os mecanismos em classes próprias, instanciadas pelos OpModes. Na branch Regional, os autônomos Ivy e o FinalTeleOp compartilham o estado de pose e aliança por StoragePosition. A TeleOp retoma a pose do último autônomo; se ela não estiver disponível, permite selecionar RED_PARK ou BLUE_PARK no início.
+Principais funcionalidades.
+* Tração mecanum robot-centric na TeleOp, field-centric nos testes e trajetórias Pedro no autônomo.
+* Turret a motor que mira sozinha no alvo da aliança, trocando entre "cima" e "baixo" pela posição do robô, com limites de ±400°.
+* Fusão de odometria e visão em dois níveis: bias da mira e correção da pose do Pinpoint.
+* Lançador com shooter de velocidade controlada e compensada pela bateria, midtake, gate temporizado e hood por PID.
+* Navegação assistida até locais fixos, contornando o meio do campo.
+* Contagem de bolas por sensor de cor, com indicação por LED.
+* Rotinas autônomas Pedro com ferramentas de ajuste e integração com a etapa teleoperada.
+10.1 Evolução da arquitetura de operação
+A organização dos controles acompanhou a evolução do robô. Na etapa inicial, TeleOp_RED e TeleOp_BLUE separavam a operação por aliança e cada arquivo carregava sua própria pose inicial e configuração de alvo. Na arquitetura atual, StoragePosition mantém a pose final e a aliança registradas pela rotina autônoma; FinalTeleOp consulta esses dados e prepara o Follower, o HiveTracking e o pipeline da Limelight de acordo com a execução anterior.
+
+StoragePosition.java
+Função. Compartilha entre os OpModes a pose final do autônomo e a aliança correspondente.
+Como funciona. LastPose recebe um objeto Pose e alliance recebe HiveTracking.Alliance. As rotinas Ivy atribuem os dois valores em stop(), usando a leitura final do Follower e a aliança definida pela própria rotina.
+Relações. BLUE, BLUEFlower, REDFlower e RED_solo gravam o estado; FinalTeleOp consome esse estado na inicialização.
+
+FinalTeleOp.java
+Função. Reúne o controle da partida em um único OpMode, aproveitando a posição e a aliança da rotina autônoma anterior.
+Como funciona. Inicialmente, lê StoragePosition.LastPose e StoragePosition.alliance. Se LastPose estiver disponível, continua da pose final do autônomo e usa a aliança armazenada. Se a pose for null, aguarda uma escolha no gamepad 1 antes de iniciar: D-Pad esquerdo seleciona RED_PARK e D-Pad direito seleciona BLUE_PARK. Depois da escolha, define a aliança correspondente, cria o Follower com Constants e inicializa HiveTracking e Limelight com os dados selecionados. Durante o loop, coordena direção manual, retenção de posição e AutoPathTeleOp, além dos mecanismos, da mira e do sistema de tiro.
+Evolução em relação aos TeleOps separados. A lógica de operação deixa de depender de escolher entre arquivos azul e vermelho. Um único fluxo acompanha a última rotina autônoma executada, preservando a continuidade da localização e ajustando automaticamente os parâmetros de aliança. Quando não há pose armazenada, o piloto escolhe o park inicial no D-Pad esquerdo ou direito, e essa escolha também determina a aliança usada pelo restante da TeleOp.
+
+10.2 Principais funcionalidades
+* Rotinas autônomas Pedro com sequências Ivy e mecanismos integrados.
+* TeleOp unificado que usa a pose final e a aliança do último autônomo, com escolha de RED_PARK ou BLUE_PARK quando não há pose armazenada.
+* Tração mecanum pelo Follower, com controle manual, retenção de posição e deslocamentos assistidos.
+* Turret que acompanha os alvos da aliança e usa dados da Limelight para orientar a mira.
+* Lançador integrado por shooter, midtake, feeder, gate e hood.
+* Leitura de cor para acompanhar as bolas e sinalização visual por LEDs.
+* Ferramentas de calibração e OpModes de apoio para os sistemas do robô.
+
+Síntese. Para acompanhar a operação atual, comece por Mech/StoragePosition.java, TeleOp/FinalTeleOp.java e Autonomous/pedro/Ivy/. Constants.java concentra a criação e a configuração do Follower; Mech/Turret/ organiza o rastreamento e a mira; Mech/MainMech/ e Mech/Servos/ reúnem os mecanismos acionados pelos OpModes.
+
+11. Referência de leitura
+As descrições da arquitetura atual correspondem à branch Regional e ao fluxo observado nos arquivos TeamCode. As menções a main e Test são históricas e contextualizam decisões de versões anteriores. Unidades, convenções de pose e nomes de hardware seguem as configurações declaradas no código e no projeto FTC.

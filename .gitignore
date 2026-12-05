@@ -80,3 +80,9 @@ lint/outputs/
 lint/tmp/
 # lint/reports/
 .aider*
+
+# regras de IA (ficam fora do repo)
+CLAUDE.md
+GEMINI.md
+AGENTS.md
+.claude/

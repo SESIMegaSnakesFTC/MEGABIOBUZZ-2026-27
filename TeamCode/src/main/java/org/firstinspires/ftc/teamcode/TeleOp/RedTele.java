@@ -151,7 +151,6 @@ public class RedTele extends LinearOpMode {
             Flower();
 
 
-
             telemetry.addData("Mode", Mode ? "FieldCentric" : "Normal");
             telemetry.addData("Holding", Hold);
             telemetry.addData("BALL", Quant);
@@ -163,6 +162,7 @@ public class RedTele extends LinearOpMode {
             telemetry.addLine("====================================");
             telemetry.addData("X", follower.pose().x());
             telemetry.addData("Y", follower.pose().y());
+            telemetry.addData("Y", gamepad1.y);
             telemetry.update();
 
 
