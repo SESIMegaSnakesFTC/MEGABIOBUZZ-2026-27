@@ -115,21 +115,24 @@ public class RedTele extends LinearOpMode {
 
 
 
-            /*if (moved){
-
+            if (moved){
+                DrivePowers p = Mode ? fieldCentric.powers(x, y, rx) : new DrivePowers(y, x, rx);
+                follower.manual(p);
             }
-            else if (Hold && holdPos != null) Hold = true;//autoPathTeleOp.HoldPosition(follower, holdPos, holdX, holdY, pose.x(), pose.y());
+            else if (Hold && holdPos != null){
+                autoPathTeleOp.HoldPosition(follower, holdPos, holdX, holdY, pose.x(), pose.y());
+            }
+
 
             else if (!PosPressed && !follower.following()) follower.manual(0,0,0);
 
             else autoPathTeleOp.GoToPosition(false, gamepad1.dpad_right,
                         gamepad1.dpad_down, gamepad1.dpad_up,
-                        false, false, false, false );*/
+                        false, false, false, false );
 
             if (reset) fieldCentric.resetHeading();
 
-            DrivePowers p = Mode ? fieldCentric.powers(x, y, rx) : new DrivePowers(y, x, rx);
-            follower.manual(p);
+
 
 
             follower.update();
