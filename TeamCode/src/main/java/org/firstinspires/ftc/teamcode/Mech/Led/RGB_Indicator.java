@@ -14,6 +14,7 @@ public class RGB_Indicator  {
     final double ORANGE = 0.321;
     final double GREEN  = 0.500;
     final double BLUE   = 0.611;
+    final double VIOLET = 0.722;
     final double OFF    = 0;
 
 
@@ -37,17 +38,17 @@ public class RGB_Indicator  {
 
             case 1:
                 //RED
-                Indicator.setPosition(RED);
+                Indicator.setPosition(ORANGE);
                 break;
 
             case 2:
                 //ORANGE
-                Indicator.setPosition(ORANGE);
+                Indicator.setPosition(VIOLET);
                 break;
 
             case 3:
                 //YELLOW
-                Indicator.setPosition(YELLOW);
+                Indicator.setPosition(BLUE);
                 break;
 
             case 4:
