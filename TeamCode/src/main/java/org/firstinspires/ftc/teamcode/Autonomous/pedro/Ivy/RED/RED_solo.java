@@ -14,7 +14,6 @@ import org.firstinspires.ftc.teamcode.Mech.ValuesToShoot;
 import com.pedropathing.revhub.localizers.PinpointLocalizer;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
-import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import org.firstinspires.ftc.teamcode.Autonomous.pedro.Constants;
 import org.firstinspires.ftc.teamcode.Mech.Color_Sensor;
@@ -37,7 +36,6 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 
 
 
-@Disabled
 @Autonomous(name = "AutoRED", group = "Autonomous")
 public class RED_solo extends OpMode {
 
