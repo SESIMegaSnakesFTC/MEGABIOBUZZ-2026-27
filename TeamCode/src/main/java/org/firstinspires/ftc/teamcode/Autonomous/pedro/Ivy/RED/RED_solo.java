@@ -43,7 +43,7 @@ public class RED_solo extends OpMode {
     public static double finalDegTurret;
 
     //TURRET ADJUST -> Has to be equals to first path localization
-    private static final HiveTracking.StartPose START_POSE = HiveTracking.StartPose.RED_DOWN;
+    private static final HiveTracking.StartPose START_POSE = HiveTracking.StartPose.RED_DOWNAUTO;
     private static final HiveTracking.Alliance alliance = HiveTracking.Alliance.RED;
 
     //SHOOTING
@@ -163,34 +163,17 @@ public class RED_solo extends OpMode {
 
         schedule(
                 sequential(
-                        parallel(
-                                autoPathAuto.goTo(
-                                        HiveTracking.StartPose.RED_GARDEN,
-                                        4, AutoPathAuto.Heading.FIXO),
-                                atirar(1900)
-                        ),
-                        autoPathAuto.goTo(
-                                HiveTracking.StartPose.RED_LLdown,
-                                3, AutoPathAuto.Heading.GIRA_NO_TRAJETO),
-                        instant(() -> TYinit = limeLight.getTY()),
+                        autoPathAuto.goTo(HiveTracking.StartPose.RED_GARDEN, 5, AutoPathAuto.Heading.FIXO),
                         waitMs(1000),
-                        instant(() -> HiveDown = Math.abs(TYinit-limeLight.getTY()) > 5),
+                        autoPathAuto.goTo(HiveTracking.StartPose.RED_UPFflower, 5, AutoPathAuto.Heading.GIRA_CEDO),
+                        waitMs(500),
+                        autoPathAuto.goTo(HiveTracking.StartPose.RED_UPGflower, 5, AutoPathAuto.Heading.FIXO),
+                        waitMs(500),
+                        autoPathAuto.goTo(HiveTracking.StartPose.RED_UPFflower, 5, AutoPathAuto.Heading.FIXO),
+                        autoPathAuto.goTo(HiveTracking.StartPose.RED_PARK, 5, AutoPathAuto.Heading.FIXO)
 
-                        conditional(
 
-                                () -> HiveDown,
 
-                                //True
-                                instant(() -> HiveDown = true),
-
-                                //False
-                                sequential(
-                                        atirar(700)
-                                )
-
-                        ),
-                        //the follow up
-                        MainPath()
                 )
         );
     }

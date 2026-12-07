@@ -81,9 +81,9 @@ public class RedTele extends LinearOpMode {
         while(opModeIsActive()){
 
 
-            double x  = gamepad1.left_stick_x;
-            double y  = gamepad1.left_stick_y;
-            double rx = gamepad1.right_stick_x;
+            double x  = -gamepad1.left_stick_x;
+            double y  = -gamepad1.left_stick_y;
+            double rx = -gamepad1.right_stick_x;
             Pose pose =  follower.pose();
 
 

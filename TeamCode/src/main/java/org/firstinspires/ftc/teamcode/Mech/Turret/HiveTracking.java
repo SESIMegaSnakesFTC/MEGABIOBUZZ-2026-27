@@ -16,6 +16,7 @@ public class HiveTracking {
 
         //RED
         RED_DOWN(Alliance.RED, 56.0, 8.0, 90.0),
+        RED_DOWNAUTO(Alliance.RED, 56.0, 8, 180),
         RED_UP(Alliance.RED, 57.0, 137.5, 90.0),
 
 
