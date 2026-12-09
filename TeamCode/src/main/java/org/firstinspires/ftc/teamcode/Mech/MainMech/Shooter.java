@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.Mech.MainMech;
 
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
@@ -12,10 +13,10 @@ public class Shooter {
     VoltageSensor battery;
     ElapsedTime timer = new ElapsedTime();
 
-    private final double p = 60;
+    private final double p = 62;
 
-    static final double BasePotence = 16.67;
-    static final double PorcentOfBatteryOf = 12.97;
+    static final double BasePotence = 16;
+    static final double PorcentOfBatteryOf = 12.46;
 
     double lastF = BasePotence;
     double cachedVolts;
@@ -36,7 +37,7 @@ public class Shooter {
     public void init(HardwareMap hardwareMap){
 
         shooter = hardwareMap.get(DcMotorEx.class, "shooter");
-        shooter.setDirection(DcMotorEx.Direction.FORWARD);
+        shooter.setDirection(DcMotorEx.Direction.REVERSE);
         shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         shooter.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
         shooter.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
@@ -92,6 +93,30 @@ public class Shooter {
         }
         shooter.setVelocity(rpm);
     }
+    public void runWithoutCoef(boolean on){
+        shooter.setPower(on ? 1 : 0);
+    }
+
+    public void DualTune(double P, double I, double D, double F, double rpm, double potence, boolean Mode, boolean Ligar){
+
+        if (Mode){
+            if (P != lastTuneP || I != lastTuneI || D != lastTuneD || F != lastTuneF) {
+                shooter.setVelocityPIDFCoefficients(P, I, D, F);
+                lastTuneP = P;
+                lastTuneI = I;
+                lastTuneD = D;
+                lastTuneF = F;
+            }
+            shooter.setVelocity(rpm);
+        }
+        else{
+
+            shooter.setPower(!Ligar ? potence : 0);
+        }
+
+
+    }
+
 
     public double getVelocity(){ return shooter.getVelocity();}
 }

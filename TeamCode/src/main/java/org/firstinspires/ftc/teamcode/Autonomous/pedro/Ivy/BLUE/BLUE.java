@@ -8,6 +8,7 @@ import com.pedropathing.ivy.Command;
 import com.pedropathing.ivy.Scheduler;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import org.firstinspires.ftc.teamcode.Autonomous.pedro.AutoPathAuto;
+import org.firstinspires.ftc.teamcode.Autonomous.pedro.AutoRoute;
 import org.firstinspires.ftc.teamcode.Mech.StoragePosition;
 import org.firstinspires.ftc.teamcode.Mech.ValuesToShoot;
 import com.pedropathing.revhub.localizers.PinpointLocalizer;
@@ -42,10 +43,9 @@ public class BLUE extends OpMode {
 
 
 
-    public static double finalDegTurret;
 
     //TURRET ADJUST -> Has to be equals to first path localization
-    private static final HiveTracking.StartPose START_POSE = HiveTracking.StartPose.BLUE_UP;
+    private static final HiveTracking.StartPose START_POSE = HiveTracking.StartPose.BLUE_UPAUTO;
     private static final HiveTracking.Alliance alliance = HiveTracking.Alliance.BLUE;
 
     //SHOOTING
@@ -142,6 +142,8 @@ public class BLUE extends OpMode {
         indicator.init(hardwareMap);
         sensor.init(hardwareMap, 0.5f);
 
+
+
         red = START_POSE.alliance == HiveTracking.Alliance.RED;
         limeLight.TurnON(red, hive.isSideUp());
 
@@ -158,26 +160,41 @@ public class BLUE extends OpMode {
 
         schedule(
                 sequential(
-                        autoPathAuto.goTo(
-                                HiveTracking.StartPose.BLUE_MIDFflower,
-                                5, AutoPathAuto.Heading.FIXO),
+                        autoPathAuto.goTo(HiveTracking.StartPose.BLUE_GARDEN, 5, AutoPathAuto.Heading.FIXO),
+                        waitMs(1000),
+                        //THAT MAKES THE RC GOESS BY THE CORNERS -> EXACTIY POSITION
+                        instant(() -> AutoRoute.CORTE = 0),
+                        parallel(
+                               autoPathAuto.goTo(HiveTracking.StartPose.RIGHT_UP_CORNER, 5, AutoPathAuto.Heading.FIXO),
+                               sequential(
+                                        waitMs(900),
+                                        instant(this::OpenArmFlower)
+                                )
+                        ),
+
+                        instant(() -> AutoRoute.CORTE = 1),
+                        waitMs(300),
+                        autoPathAuto.goTo(HiveTracking.StartPose.BLUE_DWNGflower, 5, AutoPathAuto.Heading.FIXO),
+                        waitMs(900),
+                        instant(this::CloseArmFlower),
+                        autoPathAuto.goTo(HiveTracking.StartPose.BLUE_DWNFflower, 5, AutoPathAuto.Heading.FIXO),
+                        autoPathAuto.goTo(HiveTracking.StartPose.BLUE_MIDFflower, 5, AutoPathAuto.Heading.GIRA_NO_TRAJETO),
                         parallel(
                                 instant(this::OpenArmFlower),
-                                autoPathAuto.goTo(
-                                        HiveTracking.StartPose.BLUE_MIDGflower,
-                                        5, AutoPathAuto.Heading.GIRA_CEDO)
+                                sequential(
+                                        waitMs(600),
+                                        autoPathAuto.goTo(HiveTracking.StartPose.BLUE_MIDGflower, 5, AutoPathAuto.Heading.FIXO)
+                                )
                         ),
-                        waitUntil(this::SeeingTag),
-                        atirar(3000),
+                        waitMs(500),
                         instant(this::CloseArmFlower),
-                        autoPathAuto.goTo(
-                                HiveTracking.StartPose.BLUE_MIDFflower,
-                                5, AutoPathAuto.Heading.FIXO
-                        ),
-                        autoPathAuto.goTo(
-                                HiveTracking.StartPose.BLUE_PARK,
-                                5, AutoPathAuto.Heading.FIXO)
+                        autoPathAuto.goTo(HiveTracking.StartPose.BLUE_MIDFflower,5, AutoPathAuto.Heading.FIXO),
+                        autoPathAuto.goTo(HiveTracking.StartPose.BLUE_PARK, 5, AutoPathAuto.Heading.FIXO)
+
+
+
                 )
+
         );
     }
 
@@ -194,7 +211,7 @@ public class BLUE extends OpMode {
         CloseArmFlower();
         StoragePosition.LastPose = follower.pose();// taking the final position for teleop
         StoragePosition.alliance = alliance;
-        finalDegTurret = turret.angleDeg;
+        StoragePosition.turretDeg = turret.angleDeg;
         limeLight.TurnOFF();
         hood.stop();
         turret.enabled = false;
@@ -314,11 +331,15 @@ public class BLUE extends OpMode {
         shooter.Activate(Shooting, motorPotence);
         midTake.spin(false, Shooting);
         gate.ShooterIsWorking(gateOpen());
-        Rightramp.Position(OpenRamp);
         feeder.activate(Feeding && gateOpen(), false);   // só alimenta com o gate aberto
-
+        Flower();
         // Contador de bolas -> cor do indicador
         indicator.setColorBasedInNumber(sensor.CountBall(false, 35, 75, 2));
     }
+
+    private void Flower(){
+        Rightramp.Position(OpenRamp);
+        Leftramp.Position(OpenRamp);
     }
+}
 

@@ -11,6 +11,7 @@ public class TurretController {
     private final DcMotorEx motor;
     private double target = 0;
     private double lastPower = 0;
+    private double offsetDeg = 0;   // soma no encoder: turret nao comeca em 0
 
     public boolean enabled = false;   //para Controle manual
     public double manualPower = 0;
@@ -38,6 +39,13 @@ public class TurretController {
         target = Double.isNaN(best) ? clamp(deg, TurretConfig.minDeg, TurretConfig.maxDeg) : best;
     }
 
+    // Define o angulo atual (ex.: angulo final do autonomo); o encoder foi zerado no construtor
+    public void setAngle(double deg) {
+        offsetDeg = deg - motor.getCurrentPosition() / TurretConfig.ticksPerDeg();
+        angleDeg = deg;
+        target = deg;
+    }
+
     public double getTarget() { return target; }
     public double getError() { return target - angleDeg; }
     public boolean atTarget(double tolDeg) { return Math.abs(getError()) < tolDeg; }
@@ -50,9 +58,9 @@ public class TurretController {
         // >>>Leituras<<<
 
         double tpd = TurretConfig.ticksPerDeg();
-        angleDeg = motor.getCurrentPosition() / tpd;
+        angleDeg = motor.getCurrentPosition() / tpd + offsetDeg;
         double rawVel = motor.getVelocity() / tpd;
-        velDegPerSec = 0.7 * velDegPerSec + 0.3 * rawVel; // filtro do encoder de 28 ticks
+        velDegPerSec = 0.7 * velDegPerSec + 0.3 * rawVel; // passa-baixa; pesos somam 1 (senao a vel. sai menor que a real)
 
         if (!enabled) {
             double mp = manualPower;

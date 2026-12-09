@@ -31,6 +31,23 @@ Sempre rode `git branch` antes de assumir que um arquivo existe.
 
 Nada disso foi compilado nem testado no robô.
 
+## Bancadas de tuning (2026-12-07, só `Regional`)
+
+| Arquivo | Para quê |
+| :--- | :--- |
+| `TESTES/ShooterTuning.java` | P, F e alvo do shooter e do midTake ao vivo (gamepad1 = shooter, gamepad2 = midTake); mostra o `BasePotence` normalizado para 12,97 V |
+| `TESTES/ShootingTable.java` | Levanta a `ValuesToShoot`: dpad ajusta vel/hood, RT abre o gate só com o shooter no alvo, telemetria imprime `dist(...)` pronto |
+| `Mech/Turret/TurretTunning.java` | Motor renomeado para `"turret"` (igual ao `FinalTeleOp`); LT mede vel. máxima e sugere kV, START aplica |
+
+Compilado, não testado no robô. Zero do encoder do hood = posição quando o hub liga (nunca é resetado).
+
+## Turret automática na RedTele (2026-12-08, só `Regional`)
+- `RedTele`: tracking da turret (odometria + Limelight) no **gamepad2 A**; desligado = gatilhos do gamepad2. Correção de pose (gamepad1 X) chama `tracker.onPoseCorrected()`.
+- Pose inicial vem do autônomo: autos gravam `StoragePosition.LastPose/alliance/turretDeg` no `stop()`; a TeleOp lê no `runOpMode` (não em `static final`) e limpa ao terminar. Sem autônomo: `RED_DOWN` e turret em -180°.
+- `TurretController.setAngle(deg)`: define o ângulo atual por offset (o encoder zera no construtor; atribuir `angleDeg` direto não adianta).
+- Correções 2026-12-08: `gearRatio = 44.0 / 12.0` (antes `44/12` = 3 por divisão inteira → turret girava ~82% do pedido e mirava perto da hive azul); filtro de velocidade `0.7/0.3` (antes `0.1/0.3` lia 1/3 da vel. real e inflou o kV). `txSign = +1` validado no tuning. **kV/kP/kS atuais foram medidos com a escala errada: refazer na `TurretTunning`.**
+- Não testado no robô.
+
 ## Pendências e riscos
 - `AutoPath` ainda tem o `HoldPosition` antigo e o path sem heading em `main` (`Autonomo/pedro/AutoPath.java`) e `Test`. Só a `Regional` foi corrigida.
 - A distância mudou com a correção de radianos. Pontos da `ValuesToShoot` medidos antes podem precisar de nova calibração. A maioria das entradas ainda é `NaN` (não medida).
@@ -38,7 +55,7 @@ Nada disso foi compilado nem testado no robô.
 - `HoodServo.MaxServoTICKS` ainda não foi medido. Posições do hood ainda não foram testadas.
 - Retângulo proibido (`X_MIN..Y_MAX`, agora em `AutoRoute.java`) é um chute, marcado `shortcut:` / `MEDIR`.
 - `Regional`: `AutoPath` foi dividido. `AutoRoute` (rota Dijkstra, sem Follower), `AutoPathTeleOp` (botões + `HoldPosition`) e `AutoPathAuto.goTo(StartPose, timeoutSeg)` (Command Ivy para autônomo; 3º parâmetro `AutoPathAuto.Heading` = `FIXO`/`GIRA_NO_TRAJETO`/`GIRA_CEDO`; TeleOp continua com heading travado). Guia: `~/Documentos/guia_autopath.txt`.
-- Otimização de curvas em quinas do `AutoRoute`: Bézier ingênuo usando o corner como ponto de controle colide com o meio central (invade ~5"). Estudo matemático com duas soluções viáveis (Corner Fillet d=8" vs Ponto de Controle Externo Compensado) detalhado em `~/Documentos/calculos_curvas_pedro.txt`.
+- `Regional`: quinas do `AutoRoute` viraram Bézier cúbica (`curva()`), tangente às retas e com o meio passando 4 in por dentro do corner (`CORTE = 4`, raio mín. ~5.4–7 in). Começa/termina `R_CURVA = 24` in antes/depois. Curva que tocaria o retângulo proibido volta a ser quina. Com `CORTE = 0` o raio mínimo é ~2 in (aperta no corner); `CORTE` 3/6/9 dá raio 4.4/8.8/17.5 in. Vale para TeleOp e autônomo. Falta testar no robô.
 - Tracking azul: sem field map azul e sem teste em campo.
 - A tabela `SENO` dá suavidade e previsibilidade, não ganho de velocidade. `Math.sin` seria igualmente rápido.
 
@@ -108,3 +125,4 @@ Aprendizados e habilidades:
 - A turret (`Mech/Turret/`) e o `PollenDetector` foram descritos pelo `CLAUDE.md`, não lidos linha a linha.
 - Os autônomos Ivy da `main` não foram lidos.
 - Nenhuma branch foi compilada após as mudanças acima.
+- `Regional` (2026-12-07): erro "t must be between 0 and 1" no autônomo era o `Path.linear(a, b, 0.3)` do Pedro 3.0.0 (modo `GIRA_CEDO` do `AutoPathAuto`), que estoura depois de 30% da rota. O `linear` do Pedro também gira ao contrário (`pathCompletion = 1 - t`). `AutoPathAuto` agora usa `gira(a, b, fimT)` próprio nos dois modos (`GIRA_NO_TRAJETO`, `GIRA_CEDO`). Não usar `.linear(...)` do Pedro 3.0.0.

@@ -13,16 +13,20 @@ public class HiveTracking {
     public enum StartPose {
 
 
+        //CORNER
+        RIGHT_UP_CORNER (Alliance.RED, 114, 118, -90),
 
         //RED
-        RED_DOWN(Alliance.RED, 56.0, 8.0, 90.0),
-        RED_DOWNAUTO(Alliance.RED, 56.0, 8, 180),
+        RED_DOWN(Alliance.RED, 62.0, 8.0, 90.0),
+        RED_DOWNAUTO(Alliance.RED, 62.7, 8, 180),
         RED_UP(Alliance.RED, 57.0, 137.5, 90.0),
 
 
         //BLUE
         BLUE_DOWN(Alliance.BLUE, 82.0, 8.0, 90.0),
+        BLUE_DOWNAUTO(Alliance.BLUE, 82.0, 8.0, 0),
         BLUE_UP(Alliance.BLUE, 84.0, 137.5, 90.0),
+        BLUE_UPAUTO(Alliance.BLUE, 79.5, 137.5, 0),
 
         //FOR AUTOPATH TeleOp || Autonomous
 
@@ -30,6 +34,7 @@ public class HiveTracking {
         BLUE_PARK(Alliance.BLUE, 130, 45.5, 180),
         BLUE_MIDDLE(Alliance.BLUE, 70.7, 23.5, 0),//DOWN
         RED_PARK(Alliance.RED, 15, 95, 0),
+        RED_PARKAUTO(Alliance.RED, 11, 92, 0),
         RED_MIDDLE(Alliance.RED, 70.7, 117.7, 0),//UP
 
 
@@ -40,8 +45,10 @@ public class HiveTracking {
         //FLOWER
         RED_MIDFflower(Alliance.RED, 22.5, 46.5, 180),
         RED_MIDGflower(Alliance.RED, 12.5, 46.5, 180),
+        RED_MIDGflowerAUTO(Alliance.RED, 10, 46.5, 180),
         RED_UPFflower (Alliance.RED, 46.7, 118.5, 90),
-        RED_UPGflower (Alliance.RED, 46.7, 128.7, 90),
+        RED_UPGflower (Alliance.RED, 46.7, 132, 90),
+        RED_UPGflowerAUTO (Alliance.RED, 46.7, 136.2, 90),
 
         //==========================================
 
@@ -53,7 +60,8 @@ public class HiveTracking {
         BLUE_MIDFflower (Alliance.BLUE, 118.7, 94.7, 0),
         BLUE_MIDGflower (Alliance.BLUE, 128, 94.7, 0),
         BLUE_DWNFflower (Alliance.BLUE, 94.5, 22.7, -90),
-        BLUE_DWNGflower (Alliance.BLUE, 94.5, 13, -90),
+        BLUE_DWNFflowerAUTO (Alliance.BLUE, 92, 22.7, -90),
+        BLUE_DWNGflower (Alliance.BLUE, 94.5, 9.2, -90),
 
 
 

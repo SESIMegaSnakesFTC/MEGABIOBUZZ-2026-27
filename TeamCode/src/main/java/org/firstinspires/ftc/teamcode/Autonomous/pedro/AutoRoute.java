@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.Autonomous.pedro;
 
+import static com.pedropathing.api.Paths.curve;
 import static com.pedropathing.api.Paths.line;
 import static com.pedropathing.api.Paths.path;
 
@@ -25,11 +26,11 @@ public final class AutoRoute {
     private static final PoseFactory p = PoseFactory.degrees();
 
     // cantos da arena (contorna pela borda, evita o meio)
-    private static final Pose[] CORNERS = {
+    public static final Pose[] CORNERS = {
             p.of(20.5, 21, 0),    // inferior esquerdo
-            p.of(117.5, 21, 0),   // inferior direito
+            p.of(115    , 21, 0),   // inferior direito
             p.of(24, 117.5, 0),   // superior esquerdo
-            p.of(117.5, 118, 0)   // superior direito
+            p.of(115, 118, 0)   // superior direito
     };
 
     // MEDIR: zona proibida no meio (estruturas + margem do robô), em polegadas
@@ -40,6 +41,12 @@ public final class AutoRoute {
     private static final Pose RED_MID = HiveTracking.StartPose.RED_MIDDLE.toPose();
     private static final Pose BLUE_MID = HiveTracking.StartPose.BLUE_MIDDLE.toPose();
     static final double MARGEM_MID = 5; // polegadas
+
+    // curva nos corners: começa R_CURVA pol. antes e termina R_CURVA pol. depois (maior = mais rápido)
+    // por fora do corner ela abre no máx. ~R_CURVA/27 pol. (24 -> ~0.9) na direção da parede/flower
+    static final double R_CURVA = 24;
+    // quanto o meio da curva passa por dentro do corner (0 = em cima do corner)
+    public static  double CORTE = 1;
 
     /** TeleOp: path único atual -> destino (não para nos cantos), heading travado no da pose atual. */
     public static Path caminho(Pose atual, Pose destino) {
@@ -53,10 +60,49 @@ public final class AutoRoute {
                 || (perto(atual, BLUE_MID) && perto(destino, RED_MID));
 
         List<Pose> r = cruzaMid ? new ArrayList<>(Arrays.asList(atual, destino)) : rota(atual, destino);
-        Path[] trechos = new Path[r.size() - 1];
-        for (int k = 0; k < trechos.length; k++) trechos[k] = line(r.get(k), r.get(k + 1));
+        List<Path> trechos = new ArrayList<>();
+        Pose ini = r.get(0);
+        for (int k = 1; k < r.size() - 1; k++) {
+            Pose[] c = curva(r.get(k - 1), r.get(k), r.get(k + 1));
+            if (c == null) { trechos.add(line(ini, r.get(k))); ini = r.get(k); continue; }
+            trechos.add(line(ini, c[0]));
+            trechos.add(curve(c));
+            ini = c[3];
+        }
+        trechos.add(line(ini, r.get(r.size() - 1)));
 
-        return heading.apply(path(trechos));
+        return heading.apply(path(trechos.toArray(new Path[0])));
+    }
+
+    // quina -> cúbica tangente às duas retas (sem frear), com o meio passando no corner
+    // (ou CORTE pol. por dentro). null = curva entraria na zona proibida: fica a quina
+    static Pose[] curva(Pose ant, Pose c, Pose prox) {
+        double l1 = dist(ant, c), l2 = dist(c, prox);
+        if (l1 < 1 || l2 < 1) return null;
+        double d1x = (c.x() - ant.x()) / l1, d1y = (c.y() - ant.y()) / l1;   // direção de chegada
+        double d2x = (prox.x() - c.x()) / l2, d2y = (prox.y() - c.y()) / l2; // direção de saída
+        double dd = Math.hypot(d1x - d2x, d1y - d2y); // 0 = reta, 2 = meia-volta
+        if (dd < 0.05) return null;
+
+        // r <= 45% de cada reta: curvas de quinas vizinhas não se sobrepõem
+        double r = Math.min(R_CURVA, 0.45 * Math.min(l1, l2));
+        // s escolhido para B(0.5) cair exatamente no corner (menos CORTE)
+        double s = Math.max(0, 4 * r / 3 - 8 * CORTE / (3 * dd));
+        double ax = c.x() - r * d1x, ay = c.y() - r * d1y;
+        double bx = c.x() + r * d2x, by = c.y() + r * d2y;
+        Pose[] pts = {
+                new Pose(ax, ay), new Pose(ax + s * d1x, ay + s * d1y),
+                new Pose(bx - s * d2x, by - s * d2y), new Pose(bx, by)
+        };
+        for (int i = 0; i <= 20; i++) if (dentro(bezier(pts, i / 20.0))) return null;
+        return pts;
+    }
+
+    // ponto da cúbica em t
+    static Pose bezier(Pose[] p, double t) {
+        double u = 1 - t, k0 = u * u * u, k1 = 3 * u * u * t, k2 = 3 * u * t * t, k3 = t * t * t;
+        return new Pose(k0 * p[0].x() + k1 * p[1].x() + k2 * p[2].x() + k3 * p[3].x(),
+                k0 * p[0].y() + k1 * p[1].y() + k2 * p[2].y() + k3 * p[3].y());
     }
 
     /** Menor rota inicio -> (cantos) -> destino só com retas que não cruzam o meio (Dijkstra). */

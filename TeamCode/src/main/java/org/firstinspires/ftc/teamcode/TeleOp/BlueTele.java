@@ -125,7 +125,7 @@ public class BlueTele extends LinearOpMode {
 
             else if (!PosPressed && !follower.following()) follower.manual(0,0,0);
 
-            else autoPathTeleOp.GoToPosition(gamepad1.dpad_left, false,
+            else autoPathTeleOp.GoToPosition(false, gamepad1.dpad_right,
                         gamepad1.dpad_down, gamepad1.dpad_up,
                         false, false, false, false );
 

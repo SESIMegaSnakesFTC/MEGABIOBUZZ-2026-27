@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.Mech.MainMech;
 
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 public class Feeder {
@@ -22,10 +23,10 @@ public class Feeder {
     public void activate(boolean LB, boolean RB){
 
         if (RB){
-            feeder.setPower(0.65);
+            feeder.setPower(0.82);
         }
         else if (LB){
-            feeder.setPower(-0.65);
+            feeder.setPower(-0.82);
         }
 
         else feeder.setPower(0);

@@ -4,25 +4,25 @@ package org.firstinspires.ftc.teamcode.Mech.Turret;
 public class TurretConfig {
 
     // >>> Mecanica <<<
-    public static double ticksPerRev = 28.0;
-    public static double gearRatio = 18.88;  // reducao 4 e 5
+    public static double ticksPerRev = 8192;
+    public static double gearRatio = 44.0 / 12.0;  // reducao 4 e 5
 
     // >>> Variaveis de Ajuste <<<
-    public static double kP = 0.0145;     // subir ate oscilar e voltar ~20%
-    public static double kD = 0.00011;   // amortece o erro de velocidade (alvo - turret)
-    public static double kS = 0.047;     // medir com a TurretTunning (potencia minima que move)
-    public static double kV = 0.0008;   // ~ 1 / velocidade maxima da turret (graus/s)
+    public static double kP = 0.013676676767;     // subir ate oscilar e voltar ~20%
+    public static double kD = 0.0000101;   // amortece o erro de velocidade (alvo - turret)
+    public static double kS = 0.0855;     // medir com a TurretTunning (potencia minima que move)
+    public static double kV = 0.00605;   // ~ 1 / velocidade maxima da turret (graus/s)
 
     // Filtro da velocidade do alvo (0..1). Maior = responde rapido, porem com mais ruido.
     public static double targetVelAlpha = 0.35167;
 
     // ---------- Limites e zona morta ----------
 
-    public static double minDeg = -440, maxDeg = 440;
+    public static double minDeg = -200, maxDeg = 200;
 
     // 1 tick do encoder = ~0.68 graus; zona morta menor que isso faz a turret ficar "cacando"
     public static double deadbandDeg = 1.0;
-    public static double maxPower = 0.9;
+    public static double maxPower = 0.87;
     public static double nominalV = 12.0;
 
     // ---------- Visao / tracking ----------
@@ -31,10 +31,9 @@ public class TurretConfig {
     public static long maxStaleMs = 110;
     public static long lostTimeoutMs = 300;
     public static int confirmFrames = 3;
-    // tx da Limelight e positivo quando a tag esta a DIREITA da mira. Como o angulo da
-    // turret e ANTI-HORARIO positivo, tag a direita = turret precisa DIMINUIR o angulo -> -1.
-    // (So vale +1 se a camera estiver montada de cabeca para baixo / espelhada.)
-    public static int txSign = -1;
+    // Nesta montagem, tx positivo = turret precisa AUMENTAR o angulo -> +1.
+    // Validado no tuning da turret em 08/12/2026.
+    public static int txSign = 1;
     // Sinal do giro do chassi (so para getChassisVelocity/telemetria).
     // O feedforward agora usa a velocidade do alvo (TurretTracking.getTargetVelocity).
     public static int headingSign = 1;

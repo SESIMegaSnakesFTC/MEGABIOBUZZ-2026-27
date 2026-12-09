@@ -7,13 +7,13 @@ import com.qualcomm.robotcore.hardware.Servo;
 public class LeftRampServo {
 
     private Servo leftRampServo;
-    float Open = 1.2f, Closed = 0.79f;
+    float Open = 1.2f, Closed = 0.73f;
 
     public void init(HardwareMap hardwareMap){
 
         leftRampServo = hardwareMap.get(Servo.class, "leftRampServo");
         leftRampServo.setDirection(Servo.Direction.REVERSE);
-        leftRampServo.setPosition(Closed);
+
     }
 
     public void Position(boolean LB_ON){leftRampServo.setPosition(LB_ON ? Open : Closed); }

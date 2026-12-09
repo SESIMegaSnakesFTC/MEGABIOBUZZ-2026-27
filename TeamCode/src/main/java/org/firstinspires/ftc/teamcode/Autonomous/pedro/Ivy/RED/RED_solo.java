@@ -40,7 +40,6 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 public class RED_solo extends OpMode {
 
 
-    public static double finalDegTurret;
 
     //TURRET ADJUST -> Has to be equals to first path localization
     private static final HiveTracking.StartPose START_POSE = HiveTracking.StartPose.RED_DOWNAUTO;
@@ -146,6 +145,8 @@ public class RED_solo extends OpMode {
         indicator.init(hardwareMap);
         sensor.init(hardwareMap, 0.5f);
 
+
+
         red = START_POSE.alliance == HiveTracking.Alliance.RED;
         limeLight.TurnON(red, hive.isSideUp());
 
@@ -160,17 +161,38 @@ public class RED_solo extends OpMode {
         tracker.reset();
         vision.reset();
         sensor.ResetBallCounter();
+        Leftramp.Position(false);
+        Rightramp.Position(false);
 
         schedule(
                 sequential(
                         autoPathAuto.goTo(HiveTracking.StartPose.RED_GARDEN, 5, AutoPathAuto.Heading.FIXO),
                         waitMs(1000),
-                        autoPathAuto.goTo(HiveTracking.StartPose.RED_UPFflower, 5, AutoPathAuto.Heading.GIRA_CEDO),
+                        parallel(
+                                autoPathAuto.goTo(HiveTracking.StartPose.RED_UPFflower, 5, AutoPathAuto.Heading.GIRA_NO_TRAJETO),
+                                sequential(
+                                        waitMs(900),
+                                        instant(this::OpenArmFlower)
+                                )
+                        ),
+
                         waitMs(500),
-                        autoPathAuto.goTo(HiveTracking.StartPose.RED_UPGflower, 5, AutoPathAuto.Heading.FIXO),
+                        autoPathAuto.goTo(HiveTracking.StartPose.RED_UPGflowerAUTO, 5, AutoPathAuto.Heading.FIXO),
                         waitMs(500),
+                        instant(this::CloseArmFlower),
                         autoPathAuto.goTo(HiveTracking.StartPose.RED_UPFflower, 5, AutoPathAuto.Heading.FIXO),
-                        autoPathAuto.goTo(HiveTracking.StartPose.RED_PARK, 5, AutoPathAuto.Heading.FIXO)
+                        autoPathAuto.goTo(HiveTracking.StartPose.RED_MIDFflower, 5, AutoPathAuto.Heading.GIRA_NO_TRAJETO),
+                        parallel(
+                                instant(this::OpenArmFlower),
+                                sequential(
+                                        waitMs(600),
+                                        autoPathAuto.goTo(HiveTracking.StartPose.RED_MIDGflowerAUTO, 5, AutoPathAuto.Heading.FIXO)
+                                )
+                        ),
+                        waitMs(500),
+                        instant(this::CloseArmFlower),
+                        autoPathAuto.goTo(HiveTracking.StartPose.RED_MIDFflower,5, AutoPathAuto.Heading.FIXO),
+                        autoPathAuto.goTo(HiveTracking.StartPose.RED_PARKAUTO, 5, AutoPathAuto.Heading.FIXO)
 
 
 
@@ -191,7 +213,7 @@ public class RED_solo extends OpMode {
         CloseArmFlower();
         StoragePosition.LastPose = follower.pose();// taking the final position for teleop
         StoragePosition.alliance = alliance;
-        finalDegTurret = turret.angleDeg;
+        StoragePosition.turretDeg = turret.angleDeg;
         limeLight.TurnOFF();
         hood.stop();
         turret.enabled = false;
@@ -373,13 +395,17 @@ public class RED_solo extends OpMode {
         shooter.Activate(Shooting, motorPotence);
         midTake.spin(false, Shooting);
         gate.ShooterIsWorking(gateOpen());
-        Rightramp.Position(OpenRamp);
-        feeder.activate(Feeding && gateOpen(), false);   // só alimenta com o gate aberto
 
+        feeder.activate(Feeding && gateOpen(), false);   // só alimenta com o gate aberto
+        Flower();
         // Contador de bolas -> cor do indicador
         indicator.setColorBasedInNumber(sensor.CountBall(false, 35, 75, 2));
 
 
 
+    }
+    private void Flower(){
+        Rightramp.Position(OpenRamp);
+        Leftramp.Position(OpenRamp);
     }
 }

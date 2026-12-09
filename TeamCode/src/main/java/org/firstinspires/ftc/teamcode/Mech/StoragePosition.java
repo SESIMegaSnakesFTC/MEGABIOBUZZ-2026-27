@@ -10,4 +10,5 @@ public class StoragePosition {
     */
     public static Pose LastPose = null;
     public static HiveTracking.Alliance alliance = null;
+    public static Double turretDeg = null;   // angulo da turret no fim do autonomo
 }

@@ -12,7 +12,6 @@ public class Color_Sensor {
 
     int count = 0;
     boolean lastSee = false;
-    int lastValueBall = 0;
     NormalizedColorSensor colorSensor;
 
 
@@ -38,7 +37,7 @@ public class Color_Sensor {
 
 
         //Viu a ball
-        return (hue >= min && hue <= max && saturation > saturations) || distanceMM < 50;
+        return (hue >= min && hue <= max && saturation > saturations) || distanceMM < 25;
 
 
     }

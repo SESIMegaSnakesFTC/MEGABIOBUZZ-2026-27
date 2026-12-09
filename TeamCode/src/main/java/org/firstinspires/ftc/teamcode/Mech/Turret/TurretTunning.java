@@ -17,10 +17,10 @@ public class TurretTunning extends LinearOpMode {
     private DcMotorEx turret;
     @Override
     public void runOpMode() {
-        TurretController turret = new TurretController(hardwareMap.get(DcMotorEx.class, "turretMotor"));
+        TurretController turret = new TurretController(hardwareMap.get(DcMotorEx.class, "turret"));
         VoltageSensor vs = hardwareMap.voltageSensor.iterator().next();
 
-        double ramp = 0, ksPos = 0, ksNeg = 0, lastT = 0;
+        double ramp = 0, ksPos = 0, ksNeg = 0, lastT = 0, maxVel = 0, kvSug = 0;
         boolean found = false, pUp = false, pDn = false, dUp = false, dDn = false;
         ElapsedTime t = new ElapsedTime();
 
@@ -48,6 +48,17 @@ public class TurretTunning extends LinearOpMode {
             }
             if (gamepad1.back && ksPos > 0 && ksNeg > 0) TurretConfig.kS = 0.9 * (ksPos + ksNeg) / 2;
 
+            // Etapa 4: kV. Segure LT (controle desligado): gira em maxPower e mede a vel. maxima
+            if (gamepad1.left_trigger > 0.5 && !turret.enabled) {
+                turret.manualPower = TurretConfig.maxPower;
+                if (Math.abs(turret.velDegPerSec) > maxVel) {
+                    maxVel = Math.abs(turret.velDegPerSec);
+                    // update() multiplica por nominalV/bateria, entao normaliza para nominalV
+                    kvSug = TurretConfig.maxPower * vs.getVoltage() / TurretConfig.nominalV / maxVel;
+                }
+            }
+            if (gamepad1.start && kvSug > 0) TurretConfig.kV = kvSug;
+
             // Etapas 2 e 3: controle de posicao com degraus
             if (gamepad1.right_bumper) turret.enabled = true;
             if (gamepad1.left_bumper) turret.enabled = false;
@@ -72,6 +83,7 @@ public class TurretTunning extends LinearOpMode {
             telemetry.addData("potencia", "%.3f", turret.getLastPower());
             telemetry.addData("kP / kD / kS", "%.4f / %.5f / %.3f", TurretConfig.kP, TurretConfig.kD, TurretConfig.kS);
             telemetry.addData("kS achado (+ / -)", "%.3f / %.3f", ksPos, ksNeg);
+            telemetry.addData("vel max / kV sugerido / kV", "%.1f / %.5f / %.5f", maxVel, kvSug, TurretConfig.kV);
             telemetry.update();
         }
 

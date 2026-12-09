@@ -41,7 +41,6 @@ public class REDFlower extends OpMode {
 
 
 
-    public static double finalDegTurret;
 
     //TURRET ADJUST -> Has to be equals to first path localization
     private static final HiveTracking.StartPose START_POSE = HiveTracking.StartPose.RED_UP;
@@ -200,7 +199,7 @@ public class REDFlower extends OpMode {
         CloseArmFlower();
         StoragePosition.LastPose = follower.pose();// taking the final position for teleop
         StoragePosition.alliance = alliance;
-        finalDegTurret = turret.angleDeg;
+        StoragePosition.turretDeg = turret.angleDeg;
         limeLight.TurnOFF();
         hood.stop();
         turret.enabled = false;
