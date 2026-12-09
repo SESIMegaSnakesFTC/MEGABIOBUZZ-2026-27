@@ -36,8 +36,8 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 
 
 
-@Autonomous(name = "AutoRED", group = "Autonomous")
-public class RED_solo extends OpMode {
+@Autonomous(name = "SOLO AutoRED", group = "Autonomous - SOLO")
+public class SOLO_RED extends OpMode {
 
 
 
@@ -80,8 +80,11 @@ public class RED_solo extends OpMode {
 
     private boolean OpenRamp = false;
     private boolean Tracking = true;
+    private boolean turretHome = false;   // fim do auto: turret vai para -180 (inicio da TeleOp)
     private boolean Feeding  = false;
     private boolean Shooting = false;
+    private boolean Intake   = false;
+
 
     //FOR HIVE VERIFYCATION
     private double TYinit;
@@ -90,8 +93,11 @@ public class RED_solo extends OpMode {
     //==============================
 
     private final ElapsedTime timer = new ElapsedTime();
+    private final ElapsedTime timeSeeTag = new ElapsedTime();
+    private LLResult ll;
+    private final ElapsedTime timerVerifyHive = new ElapsedTime();
     private double lastHead, headUnwrapped;
-    private double voltage = 12.2;
+    private double voltage = 13.24;
     private boolean correcting = false, corrected = false;
     private final ElapsedTime corrTimer = new ElapsedTime();
     private double motorPotence = 0;
@@ -114,7 +120,7 @@ public class RED_solo extends OpMode {
 
         Scheduler.reset();
 
-        follower = Constants.create(hardwareMap);
+        follower = Constants.createAuto(hardwareMap);
         follower.setPose(START_POSE.toPose());
         follower.update();
 
@@ -130,6 +136,7 @@ public class RED_solo extends OpMode {
 
         hive = new HiveTracking(START_POSE);
         turret = new TurretController(hardwareMap.get(DcMotorEx.class, "turret"));
+        turret.setAngle(-180); // turret comeca enrolada em -180 graus
         tracker = new TurretTracking(turret);
         vision = new VisionPoseCorrector((PinpointLocalizer) follower.localizer);
         shooter = new Shooter(vs);
@@ -161,41 +168,128 @@ public class RED_solo extends OpMode {
         tracker.reset();
         vision.reset();
         sensor.ResetBallCounter();
-        Leftramp.Position(false);
+        Leftramp.Position(false);   // rampa sempre fechada
         Rightramp.Position(false);
+        autoPathAuto.velocidade(0.8);
 
+        // Atira 3 s -> vai ao garden com o feeder girando -> estaciona
         schedule(
                 sequential(
-                        autoPathAuto.goTo(HiveTracking.StartPose.RED_GARDEN, 5, AutoPathAuto.Heading.FIXO),
+                        SeeingTag(3),
+                        atirar(5000),
+                        instant(() -> Feeding = true),
+
+
+                        autoPathAuto.velocidade(0.4),
+
+
+                        autoPathAuto.goTo(HiveTracking.StartPose.RED_GARDEN, 3, AutoPathAuto.Heading.FIXO),
                         waitMs(1000),
-                        parallel(
-                                autoPathAuto.goTo(HiveTracking.StartPose.RED_UPFflower, 5, AutoPathAuto.Heading.GIRA_NO_TRAJETO),
+                        instant(() -> Feeding = false),
+
+
+                        autoPathAuto.velocidade(0.8),
+
+
+                        autoPathAuto.goTo(HiveTracking.StartPose.RED_LEFT_DOWN_CORNER, 3, AutoPathAuto.Heading.FIXO), // CORNER
+                        instant(timerVerifyHive::reset),
+                        instant(() -> TYinit = limeLight.getTY()),
+                        waitUntil(() -> timerVerifyHive.seconds() > 2.5),
+                        conditional(
+                                () -> Math.abs(TYinit - limeLight.getTY()) > 5 || !SeeingTag(),
+
+                                // TRUE
                                 sequential(
-                                        waitMs(900),
-                                        instant(this::OpenArmFlower)
-                                )
-                        ),
+                                        parallel(
+                                                //PASSO 1
+                                                autoPathAuto.goTo(HiveTracking.StartPose.RED_UPFflower, 5, AutoPathAuto.Heading.GIRA_NO_TRAJETO),
+                                                sequential(
+                                                        waitMs(1200),
+                                                        instant(this::OpenArmFlower)
+                                                )
+                                        ),
 
-                        waitMs(500),
-                        autoPathAuto.goTo(HiveTracking.StartPose.RED_UPGflowerAUTO, 5, AutoPathAuto.Heading.FIXO),
-                        waitMs(500),
-                        instant(this::CloseArmFlower),
-                        autoPathAuto.goTo(HiveTracking.StartPose.RED_UPFflower, 5, AutoPathAuto.Heading.FIXO),
-                        autoPathAuto.goTo(HiveTracking.StartPose.RED_MIDFflower, 5, AutoPathAuto.Heading.GIRA_NO_TRAJETO),
-                        parallel(
-                                instant(this::OpenArmFlower),
+
+                                        autoPathAuto.velocidade(0.4),
+
+
+                                        autoPathAuto.goTo(HiveTracking.StartPose.RED_UPGflower, 3, AutoPathAuto.Heading.FIXO),
+                                        atirar(5000),
+                                        instant(this::CloseArmFlower),
+
+
+                                        autoPathAuto.velocidade(0.7),
+
+
+                                        autoPathAuto.goTo(HiveTracking.StartPose.RED_UPFflower, 5, AutoPathAuto.Heading.FIXO),
+
+
+                                        autoPathAuto.velocidade(0.8),
+
+
+                                        autoPathAuto.goTo(HiveTracking.StartPose.RED_MIDFflower, 5, AutoPathAuto.Heading.FIXO),
+                                        parallel(
+                                                autoPathAuto.goTo(HiveTracking.StartPose.RED_MIDGflower, 4, AutoPathAuto.Heading.GIRA_CEDO),
+                                                sequential(
+                                                        waitMs(300),
+                                                        autoPathAuto.velocidade(0.4)
+                                                )
+                                        ),
+                                        instant(() -> Feeding = true),
+                                        waitMs(2800),
+                                        instant(() -> {Feeding = false; CloseArmFlower();}),
+
+
+                                        autoPathAuto.velocidade(0.8),
+
+
+                                        autoPathAuto.goTo(HiveTracking.StartPose.RED_MIDFflower, 4, AutoPathAuto.Heading.FIXO),
+                                        autoPathAuto.goTo(HiveTracking.StartPose.RED_PARKAUTO, 8)
+                                ),
+
+                                // FALSE: atira -> flower do meio (coleta) -> flower de cima (encaixa) -> atira 7 s -> estaciona
                                 sequential(
-                                        waitMs(600),
-                                        autoPathAuto.goTo(HiveTracking.StartPose.RED_MIDGflowerAUTO, 5, AutoPathAuto.Heading.FIXO)
+                                        atirar(2000),
+
+                                        parallel(
+                                                autoPathAuto.goTo(HiveTracking.StartPose.RED_MIDFflower, 5, AutoPathAuto.Heading.GIRA_NO_TRAJETO),
+                                                sequential(
+                                                        waitMs(500),
+                                                        instant(this::OpenArmFlower)
+                                                )
+                                        ),
+
+
+                                        autoPathAuto.velocidade(0.4),
+
+
+                                        autoPathAuto.goTo(HiveTracking.StartPose.RED_MIDGflower, 4, AutoPathAuto.Heading.FIXO),
+                                        instant(() -> Feeding = true),
+                                        waitMs(2800),
+                                        instant(() -> {Feeding = false; CloseArmFlower();}),
+
+                                        autoPathAuto.velocidade(0.8),
+                                        parallel(
+                                                autoPathAuto.goTo(HiveTracking.StartPose.RED_UPFflower, 5, AutoPathAuto.Heading.GIRA_NO_TRAJETO),
+                                                sequential(
+                                                        waitMs(1000),
+                                                        instant(this::OpenArmFlower)
+                                                )
+                                        ),
+
+                                        autoPathAuto.velocidade(0.4),
+                                        autoPathAuto.goTo(HiveTracking.StartPose.RED_UPGflower, 3, AutoPathAuto.Heading.FIXO),
+                                        atirar(7000),
+                                        instant(this::CloseArmFlower),
+
+                                        autoPathAuto.velocidade(0.8),
+                                        parallel(
+                                                autoPathAuto.goTo(HiveTracking.StartPose.RED_PARKAUTO, 8),
+                                                instant(() -> turretHome = true)
+                                        )
+
                                 )
-                        ),
-                        waitMs(500),
-                        instant(this::CloseArmFlower),
-                        autoPathAuto.goTo(HiveTracking.StartPose.RED_MIDFflower,5, AutoPathAuto.Heading.FIXO),
-                        autoPathAuto.goTo(HiveTracking.StartPose.RED_PARKAUTO, 5, AutoPathAuto.Heading.FIXO)
-
-
-
+                        )
                 )
         );
     }
@@ -299,19 +393,32 @@ public class RED_solo extends OpMode {
     private void CloseArmFlower(){
         OpenRamp = false;
     }
+    private boolean SeeingTag(){ // sem timeout
+        return ll != null && ll.isValid();
+    }
+    private Command SeeingTag(double timeSeconds){ // com timeout
+        return sequential(
+                instant(timeSeeTag::reset),
+                waitUntil(() -> SeeingTag() || timeSeeTag.seconds() > timeSeconds)
+        );
+    }
     /** Espera o gate, alimenta por "ms" e encerra o tiro. */
     private Command atirar(double ms){
         return sequential(
                 instant(() -> {Shooting = true; Feeding = true;}),
                 waitUntil(this::gateOpen),
-                waitMs(ms),
+                waitMs(1500),
+                instant(() -> {Intake = true; Feeding = false;}),
+                waitMs(150),
+                instant(() -> {Feeding = true; Intake = false;}),
+                waitMs(ms-1700),
                 fimTiro()
         );
     }
 
     /** Para feeder e shooter e zera o contador de bolas. */
     private Command fimTiro(){
-        return instant(() -> { Shooting = false; Feeding = false; sensor.ResetBallCounter(); });
+        return instant(() -> { Shooting = false; Feeding = false; Intake = false; sensor.ResetBallCounter(); });
     }
 
     /** Liga a correção e espera aplicar uma vez (timeout de 1 s se não ver tag). */
@@ -351,7 +458,7 @@ public class RED_solo extends OpMode {
         }
 
         limeLight.setSide(red, hive.isSideUp());
-        LLResult ll = limeLight.getResult();
+        ll = limeLight.getResult();
 
         // Correção de pose com Limelight
         if (vision.update(ll, x, y, head, turret.angleDeg, vision.getTurnDegPerSec(), CORRECT_ODO && correcting)) {
@@ -370,7 +477,8 @@ public class RED_solo extends OpMode {
             turret.enabled = true;
             tracker.updateHeading(headUnwrapped);
             tracker.update(USING_LIMELIGHT ? ll : null, hive, x, y, head);
-            turret.update(tracker.getTargetVelocity(), voltage);
+            if (turretHome) turret.setTargetExact(-180);   // depois do tracker, senao ele sobrescreve
+            turret.update(turretHome ? 0 : tracker.getTargetVelocity(), voltage);
         } else {
             turret.enabled = false;
             turret.manualPower = 0;
@@ -378,7 +486,7 @@ public class RED_solo extends OpMode {
         }
 
         // Valores de tiro (segura o último válido)
-        double distance = limeLight.getDistance();
+        double distance = hive.distanceFromTurretToHive(x, y, head); // horizontal, odometria (chave do ValuesToShoot)
         double newMotor = ValuesToShoot.motorPower(distance);
         double newHood  = ValuesToShoot.servoPosition(distance);
         if (!Double.isNaN(newMotor)) motorPotence = newMotor;
@@ -387,8 +495,7 @@ public class RED_solo extends OpMode {
 
 
 
-        if (Tracking) hood.hoodAjust(targetHood, feeder.getHoodPos());
-        else hood.stop();
+        hood.hold(feeder.getHoodPos()); // hood travado na posicao inicial
 
         // Shooter | MidTake | Gate | Feeder
         if (!Shooting) timer.reset();   // timer conta desde que o shooter ligou
@@ -396,7 +503,7 @@ public class RED_solo extends OpMode {
         midTake.spin(false, Shooting);
         gate.ShooterIsWorking(gateOpen());
 
-        feeder.activate(Feeding && gateOpen(), false);   // só alimenta com o gate aberto
+        feeder.activate(Intake, Feeding);   // tiro: só com o gate aberto; Intake = RB
         Flower();
         // Contador de bolas -> cor do indicador
         indicator.setColorBasedInNumber(sensor.CountBall(false, 35, 75, 2));

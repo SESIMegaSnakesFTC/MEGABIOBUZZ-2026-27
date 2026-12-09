@@ -98,7 +98,8 @@ public class ShootingTable extends LinearOpMode {
             telemetry.addData("bateria (V)", "%.2f", vs.getVoltage());
             telemetry.addLine();
             telemetry.addLine("Anotar no ValuesToShoot:");
-            telemetry.addLine(String.format("dist(%.1f, %.0f, %.0f);", lastDist, hoodTicks, targetVel));
+            // a chave agora e a distancia da odometria: anotar a pose do robo no lugar de X, Y, HEADING
+            telemetry.addLine(String.format("ponto(X, Y, HEADING, %.0f, %.0f);", hoodTicks, targetVel));
             telemetry.update();
         }
 

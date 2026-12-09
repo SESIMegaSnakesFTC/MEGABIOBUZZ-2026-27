@@ -16,6 +16,11 @@ public class FieldCentric {
     }
 
     // A direcao atual do robo passa a ser a frente do piloto
+    /** Define a frente do piloto por um heading de campo fixo (rad), independente de onde o robo esta virado. */
+    public void setForward(double headingRad) {
+        offsetRad = headingRad;
+    }
+
     public void resetHeading() {
         offsetRad = follower.pose().heading();
     }

@@ -8,10 +8,10 @@ public class TurretConfig {
     public static double gearRatio = 44.0 / 12.0;  // reducao 4 e 5
 
     // >>> Variaveis de Ajuste <<<
-    public static double kP = 0.013676676767;     // subir ate oscilar e voltar ~20%
-    public static double kD = 0.0000101;   // amortece o erro de velocidade (alvo - turret)
-    public static double kS = 0.0855;     // medir com a TurretTunning (potencia minima que move)
-    public static double kV = 0.00605;   // ~ 1 / velocidade maxima da turret (graus/s)
+    public static double kP = 0.0179;     // subir ate oscilar e voltar ~20%
+    public static double kD = 0.00061;   // amortece o erro de velocidade (alvo - turret)
+    public static double kS = 0.0118;     // medir com a TurretTunning (potencia minima que move)
+    public static double kV = 0.0014;   // ~ 1 / velocidade maxima da turret (graus/s)
 
     // Filtro da velocidade do alvo (0..1). Maior = responde rapido, porem com mais ruido.
     public static double targetVelAlpha = 0.35167;
@@ -22,18 +22,22 @@ public class TurretConfig {
 
     // 1 tick do encoder = ~0.68 graus; zona morta menor que isso faz a turret ficar "cacando"
     public static double deadbandDeg = 1.0;
-    public static double maxPower = 0.87;
+    public static double maxPower = 0.92;
     public static double nominalV = 12.0;
 
     // ---------- Visao / tracking ----------
     public static double alpha = 0.6;
     public static double lockToleranceDeg = 2;
+    // Mira extra com o robo no lado da outra alianca (HiveTracking.extraAimDeg). 0 = desliga.
+    public static double oppositeSideExtraDeg = 4.5;
     public static long maxStaleMs = 110;
     public static long lostTimeoutMs = 300;
     public static int confirmFrames = 3;
-    // Nesta montagem, tx positivo = turret precisa AUMENTAR o angulo -> +1.
-    // Validado no tuning da turret em 08/12/2026.
-    public static int txSign = 1;
+    // tx+ = tag a DIREITA da mira -> turret (anti-horario +) precisa DIMINUIR o angulo -> -1.
+    // Com +1 o bias realimenta e a turret dispara para o lado errado ao ligar.
+    // Teste: tracking OFF, girar com gatilho ate "Turret ang" subir -> "tx" tem que SUBIR.
+    // So usar +1 se a Limelight estiver de cabeca para baixo sem flip na imagem.
+    public static int txSign = -1;
     // Sinal do giro do chassi (so para getChassisVelocity/telemetria).
     // O feedforward agora usa a velocidade do alvo (TurretTracking.getTargetVelocity).
     public static int headingSign = 1;
@@ -95,9 +99,9 @@ public class TurretConfig {
         // ---------- Montagem da camera ----------
         /** true = Limelight presa na TORRETA. false = fixa no chassi. */
         public static boolean cameraOnTurret = true;
-        /** Lente em relacao ao EIXO da torreta (com torreta em 0 graus). Medido: 0,5 cm frente. */
-        public static double camFwdIn = 0.5 / 2.54;
-        public static double camLeftIn = 0.0;
+        /** Lente em relacao ao EIXO da turret (com turret em 0 graus). Do CAD (09/12/2026): 8,3 cm frente, 3,4 cm esquerda. */
+        public static double camFwdIn = 8.3 / 2.54;
+        public static double camLeftIn = 0.0;   // centrada na turret (confirmado pelo dev; o CAD dava 3,4 cm)
         /** Yaw da camera em relacao a direcao 0 da torreta. TODO calibrar. */
         public static double camYawOffsetDeg = 0.0;
 

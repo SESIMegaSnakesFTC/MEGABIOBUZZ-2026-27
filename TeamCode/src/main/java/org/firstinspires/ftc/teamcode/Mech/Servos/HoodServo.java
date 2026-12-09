@@ -92,7 +92,15 @@ public class HoodServo {
         hoodServo.setPower(CurrentPosition > InitialPos ? -0.2 : 0.2);
         return false;
     }
+    // Trava o hood onde esta: guarda a posicao na 1a chamada e corrige so se sair dela
+    private double holdPos = Double.NaN;
+    public void hold(double currentPos){
+        if (Double.isNaN(holdPos)) holdPos = currentPos;
+        hoodAjust(holdPos, currentPos);
+    }
+
     public void stop(){
+        holdPos = Double.NaN;
         hoodServo.setPower(0);
     }
 }

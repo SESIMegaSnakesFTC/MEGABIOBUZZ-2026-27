@@ -81,8 +81,10 @@ public class REDFlower extends OpMode {
 
     private boolean OpenRamp = false;
     private boolean Tracking = true;
+    private boolean turretHome = false;   // fim do auto: turret vai para -180 (inicio da TeleOp)
     private boolean Feeding  = false;
     private boolean Shooting = false;
+    private boolean Intake   = false;   // feeder no sentido RB (garden)
     private LLResult ll;
     private final ElapsedTime timeSeeTag = new ElapsedTime();
 
@@ -109,7 +111,7 @@ public class REDFlower extends OpMode {
 
         Scheduler.reset();
 
-        follower = Constants.create(hardwareMap);
+        follower = Constants.createAuto(hardwareMap);
         follower.setPose(START_POSE.toPose());   // START_POSE tem que ser igual ao inicio do path1
         follower.update();
 
@@ -125,6 +127,7 @@ public class REDFlower extends OpMode {
 
         hive = new HiveTracking(START_POSE);
         turret = new TurretController(hardwareMap.get(DcMotorEx.class, "turret"));
+        turret.setAngle(-180); // turret comeca enrolada em -180 graus
         tracker = new TurretTracking(turret);
         vision = new VisionPoseCorrector((PinpointLocalizer) follower.localizer);
         shooter = new Shooter(vs);
@@ -152,38 +155,23 @@ public class REDFlower extends OpMode {
         tracker.reset();
         vision.reset();
         sensor.ResetBallCounter();
+        Leftramp.Position(false);   // rampa sempre fechada
+        Rightramp.Position(false);
+        autoPathAuto.velocidade(0.8);
 
-
+        // Atira 3 s -> vai ao garden com o feeder girando -> estaciona
         schedule(
-
                 sequential(
 
-                        autoPathAuto.goTo(
-                                HiveTracking.StartPose.RED_UPFflower,
-                                4, AutoPathAuto.Heading.FIXO),
+                        SeeingTag(3),
+                        atirar(5000),
+                        autoPathAuto.goTo(HiveTracking.StartPose.RED_UPFflower, 3, AutoPathAuto.Heading.FIXO),
                         parallel(
-                                autoPathAuto.goTo(
-                                        HiveTracking.StartPose.RED_UPGflower,
-                                        4, AutoPathAuto.Heading.GIRA_CEDO),
-                                instant(this::OpenArmFlower)
-                        ),
-                        waitUntil(this::SeeingTag),
-                        atirar(3500),
-
-                        parallel(
-                                autoPathAuto.goTo(
-                                        HiveTracking.StartPose.RED_UPFflower,
-                                        4, AutoPathAuto.Heading.FIXO),
-                                instant(this::CloseArmFlower)
-                        ),
-
-                        autoPathAuto.goTo(
-                                HiveTracking.StartPose.RED_PARK,
-                                5, AutoPathAuto.Heading.GIRA_CEDO)
-
+                                autoPathAuto.goTo(HiveTracking.StartPose.RED_PARKAUTO, 8, AutoPathAuto.Heading.FIXO),
+                                instant(() -> turretHome = true)
+                        )
                 )
         );
-
     }
 
     @Override
@@ -232,14 +220,19 @@ public class REDFlower extends OpMode {
         return sequential(
                 instant(() -> {Shooting = true; Feeding = true;}),
                 waitUntil(this::gateOpen),
-                waitMs(ms),
+                waitMs(1500),
+                instant(() -> {Intake = true; Feeding = false;}),
+                waitMs(100),
+                instant(() -> {Feeding = true; Intake = false;}),
+                waitMs(ms-1700),
                 fimTiro()
         );
     }
 
+
     /** Para feeder e shooter e zera o contador de bolas. */
     private Command fimTiro(){
-        return instant(() -> { Feeding = false; Shooting = false; sensor.ResetBallCounter(); });
+        return instant(() -> { Shooting = false; Feeding = false; Intake = false; sensor.ResetBallCounter(); });
     }
 
     /** Liga a correção e espera aplicar uma vez (timeout de 1 s se não ver tag). */
@@ -298,7 +291,8 @@ public class REDFlower extends OpMode {
             turret.enabled = true;
             tracker.updateHeading(headUnwrapped);
             tracker.update(USING_LIMELIGHT ? ll : null, hive, x, y, head);
-            turret.update(tracker.getTargetVelocity(), voltage);
+            if (turretHome) turret.setTargetExact(-180);   // depois do tracker, senao ele sobrescreve
+            turret.update(turretHome ? 0 : tracker.getTargetVelocity(), voltage);
         } else {
             turret.enabled = false;
             turret.manualPower = 0;
@@ -306,14 +300,13 @@ public class REDFlower extends OpMode {
         }
 
         // Valores de tiro (segura o último válido)
-        double distance = limeLight.getDistance();
+        double distance = hive.distanceFromTurretToHive(x, y, head); // horizontal, odometria (chave do ValuesToShoot)
         double newMotor = ValuesToShoot.motorPower(distance);
         double newHood  = ValuesToShoot.servoPosition(distance);
         if (!Double.isNaN(newMotor)) motorPotence = newMotor;
         if (!Double.isNaN(newHood))  targetHood = newHood;
 
-        if (Tracking) hood.hoodAjust(targetHood, feeder.getHoodPos());
-        else hood.stop();
+        hood.hold(feeder.getHoodPos()); // hood travado na posicao inicial
 
         // Shooter | MidTake | Gate | Feeder
         if (!Shooting) timer.reset();   // timer conta desde que o shooter ligou
@@ -321,7 +314,8 @@ public class REDFlower extends OpMode {
         midTake.spin(false, Shooting);
         gate.ShooterIsWorking(gateOpen());
         Rightramp.Position(OpenRamp);
-        feeder.activate(Feeding && gateOpen(), false);   // só alimenta com o gate aberto
+        Leftramp.Position(OpenRamp);
+        feeder.activate(false, Feeding);   // tiro: só com o gate aberto; Intake = RB
 
         // Contador de bolas -> cor do indicador
         indicator.setColorBasedInNumber(sensor.CountBall(false, 35, 75, 2));

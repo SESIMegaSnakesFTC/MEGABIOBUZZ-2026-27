@@ -12,6 +12,9 @@ public class TurretTracking {
 
     private final TurretController turret;
     private final ArrayDeque<double[]> hist = new ArrayDeque<>(); // {tempoMs, anguloDeg}
+    private final ArrayDeque<double[]> poseHist = new ArrayDeque<>(); // {tempoMs, x, y, headingDeg}
+    private boolean lastSideUp;
+    private boolean sideInit = false;
     private double target = 0;
     private double odoBias = 0;
     private double lastTs = -1;
@@ -43,6 +46,15 @@ public class TurretTracking {
         return best;
     }
 
+    /* Pose do robo no instante t (mesma ideia do angleAt): o esperado tem que usar a pose da foto. */
+    private double[] poseAt(long t) {
+        double[] best = poseHist.isEmpty() ? null : poseHist.peekFirst();
+        for (double[] h : poseHist) {
+            if (h[0] <= t) best = h; else break;
+        }
+        return best;
+    }
+
     private static double normalize180(double deg) {
         return ((deg + 180.0) % 360.0 + 360.0) % 360.0 - 180.0;
     }
@@ -53,11 +65,19 @@ public class TurretTracking {
      */
     public void update(LLResult r, HiveTracking hive, double x, double y, double headingDeg) {
         long now = System.currentTimeMillis();
+
+        // hive trocou de lado: o bias veio das tags da outra hive, nao vale mais
+        if (sideInit && hive.isSideUp() != lastSideUp) onPoseCorrected();
+        lastSideUp = hive.isSideUp();
+        sideInit = true;
+
         double odoAngleDeg = hive.turretAngleDeg(x, y, headingDeg);
         updateTargetVelocity(odoAngleDeg);
 
         hist.addLast(new double[]{now, turret.angleDeg});
         while (hist.size() > 40) hist.removeFirst();
+        poseHist.addLast(new double[]{now, x, y, headingDeg});
+        while (poseHist.size() > 40) poseHist.removeFirst();
 
         boolean fresh = r != null && r.isValid() && r.getStaleness() < TurretConfig.maxStaleMs;
         boolean good = false;
@@ -65,6 +85,10 @@ public class TurretTracking {
         if (fresh && r.getTimestamp() != lastTs) {
             double latencyMs = r.getStaleness() + r.getCaptureLatency() + r.getTargetingLatency();
             double turretNaFoto = angleAt(now - (long) latencyMs);
+            double[] poseFoto = poseAt(now - (long) latencyMs);   // evita erro = giro x latencia
+            double px = poseFoto != null ? poseFoto[1] : x;
+            double py = poseFoto != null ? poseFoto[2] : y;
+            double ph = poseFoto != null ? poseFoto[3] : headingDeg;
 
             // Cada tag da hive vista vira uma medida de bias, comparando com o angulo
             // esperado DAQUELA tag (nao do centro da hive). Depois tira a media.
@@ -76,7 +100,7 @@ public class TurretTracking {
                 if (!hive.isTrackedTag(id)) continue;
 
                 double meas = turretNaFoto + TurretConfig.txSign * f.getTargetXDegrees();
-                double esperado = hive.turretAngleToTagDeg(id, x, y, headingDeg);
+                double esperado = hive.turretAngleToTagDeg(id, px, py, ph);
                 double b = normalize180(meas - esperado);
 
                 // media "circular": soma em relacao a primeira medida, evita bug perto de +-180
@@ -117,7 +141,7 @@ public class TurretTracking {
             state = State.ODO;
         }
 
-        target = odoAngleDeg + odoBias;
+        target = odoAngleDeg + odoBias + hive.extraAimDeg(x, y, headingDeg);
         turret.setTarget(target);
     }
 
@@ -183,6 +207,8 @@ public class TurretTracking {
         state = State.ODO;
         seen = 0;
         hist.clear();
+        poseHist.clear();
+        sideInit = false;
         odoBias = 0;
         hasBias = false;
         lastTagId = -1;

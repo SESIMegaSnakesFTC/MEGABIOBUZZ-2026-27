@@ -16,6 +16,7 @@ public class Feeder {
 
         feeder = hardwareMap.get(DcMotorEx.class, "feeder");
         feeder.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+
         feeder.setDirection(DcMotor.Direction.REVERSE);
         
     }
@@ -23,10 +24,10 @@ public class Feeder {
     public void activate(boolean LB, boolean RB){
 
         if (RB){
-            feeder.setPower(0.82);
+            feeder.setPower(1);
         }
         else if (LB){
-            feeder.setPower(-0.82);
+            feeder.setPower(-0.4967);
         }
 
         else feeder.setPower(0);

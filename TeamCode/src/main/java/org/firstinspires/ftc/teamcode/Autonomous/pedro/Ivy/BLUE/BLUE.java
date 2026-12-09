@@ -84,8 +84,10 @@ public class BLUE extends OpMode {
 
     private boolean OpenRamp = false;
     private boolean Tracking = true;
+    private boolean turretHome = false;   // fim do auto: turret vai para -180 (inicio da TeleOp)
     private boolean Feeding  = false;
     private boolean Shooting = false;
+    private boolean Intake   = false;   // feeder no sentido RB (garden)
     private final ElapsedTime timer = new ElapsedTime();
     private final ElapsedTime timeSeeTag = new ElapsedTime();
     private LLResult ll;
@@ -111,7 +113,7 @@ public class BLUE extends OpMode {
 
         Scheduler.reset();
 
-        follower = Constants.create(hardwareMap);
+        follower = Constants.createAuto(hardwareMap);
         follower.setPose(START_POSE.toPose());   // START_POSE tem que ser igual ao inicio do path1
         follower.update();
 
@@ -127,6 +129,7 @@ public class BLUE extends OpMode {
 
         hive = new HiveTracking(START_POSE);
         turret = new TurretController(hardwareMap.get(DcMotorEx.class, "turret"));
+        turret.setAngle(-180); // turret comeca enrolada em -180 graus
         tracker = new TurretTracking(turret);
         vision = new VisionPoseCorrector((PinpointLocalizer) follower.localizer);
         shooter = new Shooter(vs);
@@ -156,45 +159,28 @@ public class BLUE extends OpMode {
         tracker.reset();
         vision.reset();
         sensor.ResetBallCounter();
+        Leftramp.Position(false);   // rampa sempre fechada
+        Rightramp.Position(false);
+        autoPathAuto.velocidade(0.8);
 
-
+        // Atira 3 s -> vai ao garden com o feeder girando -> estaciona
         schedule(
                 sequential(
-                        autoPathAuto.goTo(HiveTracking.StartPose.BLUE_GARDEN, 5, AutoPathAuto.Heading.FIXO),
+                        SeeingTag(3),
+                        atirar(5000),
+                        instant(() -> Feeding = true),
+                        autoPathAuto.velocidade(0.4),
+                        autoPathAuto.goTo(HiveTracking.StartPose.BLUE_GARDEN, 3, AutoPathAuto.Heading.FIXO),
                         waitMs(1000),
-                        //THAT MAKES THE RC GOESS BY THE CORNERS -> EXACTIY POSITION
-                        instant(() -> AutoRoute.CORTE = 0),
+                        instant(() -> Feeding = false),
+                        autoPathAuto.velocidade(0.9),
+                        autoPathAuto.goTo(HiveTracking.StartPose.RED_RIGHT_UP_CORNER, 9, AutoPathAuto.Heading.FIXO),
                         parallel(
-                               autoPathAuto.goTo(HiveTracking.StartPose.RIGHT_UP_CORNER, 5, AutoPathAuto.Heading.FIXO),
-                               sequential(
-                                        waitMs(900),
-                                        instant(this::OpenArmFlower)
-                                )
-                        ),
-
-                        instant(() -> AutoRoute.CORTE = 1),
-                        waitMs(300),
-                        autoPathAuto.goTo(HiveTracking.StartPose.BLUE_DWNGflower, 5, AutoPathAuto.Heading.FIXO),
-                        waitMs(900),
-                        instant(this::CloseArmFlower),
-                        autoPathAuto.goTo(HiveTracking.StartPose.BLUE_DWNFflower, 5, AutoPathAuto.Heading.FIXO),
-                        autoPathAuto.goTo(HiveTracking.StartPose.BLUE_MIDFflower, 5, AutoPathAuto.Heading.GIRA_NO_TRAJETO),
-                        parallel(
-                                instant(this::OpenArmFlower),
-                                sequential(
-                                        waitMs(600),
-                                        autoPathAuto.goTo(HiveTracking.StartPose.BLUE_MIDGflower, 5, AutoPathAuto.Heading.FIXO)
-                                )
-                        ),
-                        waitMs(500),
-                        instant(this::CloseArmFlower),
-                        autoPathAuto.goTo(HiveTracking.StartPose.BLUE_MIDFflower,5, AutoPathAuto.Heading.FIXO),
-                        autoPathAuto.goTo(HiveTracking.StartPose.BLUE_PARK, 5, AutoPathAuto.Heading.FIXO)
-
-
+                                autoPathAuto.goTo(HiveTracking.StartPose.BLUE_PARK, 8, AutoPathAuto.Heading.FIXO),
+                                instant(() -> turretHome = true)
+                        )
 
                 )
-
         );
     }
 
@@ -243,14 +229,18 @@ public class BLUE extends OpMode {
         return sequential(
                 instant(() -> {Shooting = true; Feeding = true;}),
                 waitUntil(this::gateOpen),
-                waitMs(ms),
+                waitMs(1500),
+                instant(() -> {Intake = true; Feeding = false;}),
+                waitMs(150),
+                instant(() -> {Feeding = true; Intake = false;}),
+                waitMs(ms-1700),
                 fimTiro()
         );
     }
 
     /** Para feeder e shooter e zera o contador de bolas. */
     private Command fimTiro(){
-        return instant(() -> { Feeding = false; Shooting = false; sensor.ResetBallCounter(); });
+        return instant(() -> { Shooting = false; Feeding = false; Intake = false; sensor.ResetBallCounter(); });
     }
 
     /** Liga a correção e espera aplicar uma vez (timeout de 1 s se não ver tag). */
@@ -309,7 +299,8 @@ public class BLUE extends OpMode {
             turret.enabled = true;
             tracker.updateHeading(headUnwrapped);
             tracker.update(USING_LIMELIGHT ? ll : null, hive, x, y, head);
-            turret.update(tracker.getTargetVelocity(), voltage);
+            if (turretHome) turret.setTargetExact(-180);   // depois do tracker, senao ele sobrescreve
+            turret.update(turretHome ? 0 : tracker.getTargetVelocity(), voltage);
         } else {
             turret.enabled = false;
             turret.manualPower = 0;
@@ -317,21 +308,20 @@ public class BLUE extends OpMode {
         }
 
         // Valores de tiro (segura o último válido)
-        double distance = limeLight.getDistance();
+        double distance = hive.distanceFromTurretToHive(x, y, head); // horizontal, odometria (chave do ValuesToShoot)
         double newMotor = ValuesToShoot.motorPower(distance);
         double newHood  = ValuesToShoot.servoPosition(distance);
         if (!Double.isNaN(newMotor)) motorPotence = newMotor;
         if (!Double.isNaN(newHood))  targetHood = newHood;
 
-        if (Tracking) hood.hoodAjust(targetHood, feeder.getHoodPos());
-        else hood.stop();
+        hood.hold(feeder.getHoodPos()); // hood travado na posicao inicial
 
         // Shooter | MidTake | Gate | Feeder
         if (!Shooting) timer.reset();   // timer conta desde que o shooter ligou
         shooter.Activate(Shooting, motorPotence);
         midTake.spin(false, Shooting);
         gate.ShooterIsWorking(gateOpen());
-        feeder.activate(Feeding && gateOpen(), false);   // só alimenta com o gate aberto
+        feeder.activate(Intake, Feeding);   // tiro: só com o gate aberto; Intake = RB
         Flower();
         // Contador de bolas -> cor do indicador
         indicator.setColorBasedInNumber(sensor.CountBall(false, 35, 75, 2));

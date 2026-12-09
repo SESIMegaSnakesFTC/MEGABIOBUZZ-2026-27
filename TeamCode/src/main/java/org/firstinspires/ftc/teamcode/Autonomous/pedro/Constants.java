@@ -38,8 +38,18 @@ public class Constants {
         c.globalDistanceUnit.set(DistanceUnit.INCH);
         c.offsetUnits.set(DistanceUnit.INCH);
     });
-    public static ForesightConfig foresightConfig = new ForesightConfig(
-            c -> {
+    // TeleOp e Tuning: sem limite de velocidade
+    public static ForesightConfig foresightConfig = new ForesightConfig(Constants::ganhos);
+
+    // Autonomos: mesmos ganhos + limite de velocidade
+    public static ForesightConfig foresightConfigAuto = new ForesightConfig(c -> {
+        ganhos(c);
+        // TODO: ajustar a velocidade dos autonomos (fracao 0-1 da velocidade maxima; 0.6 ~ 47 in/s a frente)
+        c.maxPathSpeed.set(0.8);
+    });
+
+    // Ganhos tunados (ForesightTuner): manter os dois configs em sincronia aqui
+    private static void ganhos(ForesightConfig c) {
                 Controller primaryTranslationalForward = Controller.proportional(0.42228953786092627);
                 Controller secondaryTranslationalForward = Controller.proportional(0.1560247004553442);
                 Controller primaryTranslationalLateral = Controller.proportional(0.6515488144872029);
@@ -61,14 +71,22 @@ public class Constants {
                 c.maxAchievableStrafeVelocity.set(61.502609237469244);
                 c.naturalForwardDeceleration.set(34.17722709369183);
                 c.naturalStrafeDeceleration.set(79.92526504349405);
-            }
-    );
+    }
 
     public static Follower create(HardwareMap h) {
+        return create(h, foresightConfig);
+    }
+
+    /** Follower dos autonomos (com limite de velocidade). */
+    public static Follower createAuto(HardwareMap h) {
+        return create(h, foresightConfigAuto);
+    }
+
+    private static Follower create(HardwareMap h, ForesightConfig fc) {
         return new Follower(
                 new PinpointLocalizer(h, localizerConfig),
                 new Mecanum(h, drivetrainConfig),
-                new Foresight(foresightConfig)
+                new Foresight(fc)
         );
     }
 

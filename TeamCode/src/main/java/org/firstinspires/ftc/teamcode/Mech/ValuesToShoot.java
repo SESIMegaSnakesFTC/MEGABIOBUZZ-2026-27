@@ -1,20 +1,32 @@
 package org.firstinspires.ftc.teamcode.Mech;
 
+import com.pedropathing.math.Pose;
+
+import org.firstinspires.ftc.teamcode.Mech.Turret.HiveTracking;
+
 import java.util.Map;
 import java.util.TreeMap;
 
 
 public class ValuesToShoot {
 
-    // Chave: distancia do eixo da turret ate a hive -> polegadas
-    // Valor: {posicao do servo do hood, potencia do shooter}
+    // Chave: distancia HORIZONTAL do eixo da turret ate a hive, pela odometria (polegadas).
+    //        Consultar com hive.distanceFromTurretToHive(x, y, headingDeg).
+    // Valor: {posicao do hood (ticks), velocidade do shooter}
     public static final TreeMap<Double, double[]> ValoresShooting = new TreeMap<>();
 
     static {
-        // Medir depois --> quand o shooter estiver pronto
-        dist(40.0,    Double.NaN, 1350);
-        dist(51.1811, Double.NaN, 1570);   // distancia maxima reto para a hive
-        dist(60.0,    Double.NaN, Double.NaN);
+        // ponto(x, y, headingDeg, hood, shooter): pose medida na quadra (lado vermelho).
+        // Hood = Double.NaN enquanto nao for usado.
+        ponto(62, 8, 90, Double.NaN, 1295);   // RED_DOWN
+        ponto(8, 8, 90, Double.NaN, 1440);
+        ponto(136, 8, 90, Double.NaN, 1440);
+    }
+
+    /** Ponto medido na quadra: a distancia sai da mesma conta usada na partida. */
+    public static void ponto(double x, double y, double headingDeg, double hoodPos, double shooterVel){
+        HiveTracking h = new HiveTracking(new Pose(x, y, Math.toRadians(headingDeg)), HiveTracking.Alliance.RED);
+        dist(h.distanceFromTurretToHive(x, y, headingDeg), hoodPos, shooterVel);
     }
 
     public static void dist(double distance, double ServoPosition, double MotorPower){

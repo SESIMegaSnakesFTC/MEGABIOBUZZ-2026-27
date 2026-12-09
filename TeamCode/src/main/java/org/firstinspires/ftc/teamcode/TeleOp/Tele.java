@@ -26,13 +26,14 @@ import org.firstinspires.ftc.teamcode.Mech.Servos.LeftRampServo;
 import org.firstinspires.ftc.teamcode.Mech.Servos.RightRampServo;
 import org.firstinspires.ftc.teamcode.Mech.StoragePosition;
 import org.firstinspires.ftc.teamcode.Mech.TurnOn_TurnOff;
+import org.firstinspires.ftc.teamcode.Mech.ValuesToShoot;
 import org.firstinspires.ftc.teamcode.Mech.Turret.HiveTracking;
 import org.firstinspires.ftc.teamcode.Mech.Turret.TurretController;
 import org.firstinspires.ftc.teamcode.Mech.Turret.TurretTracking;
 import org.firstinspires.ftc.teamcode.Mech.Turret.VisionPoseCorrector;
 
-@TeleOp(name = "RedTele", group = "TeleOp")
-public class RedTele extends LinearOpMode {
+@TeleOp(name = "TeleOp", group = "TeleOp")
+public class Tele extends LinearOpMode {
 
     //INSTANCE
     // Sem autonomo antes: comeca daqui
@@ -66,6 +67,7 @@ public class RedTele extends LinearOpMode {
     VisionPoseCorrector vision;
     HiveTracking hive;
     Shooter shooter;
+    double InitialshooterVel = 1295;   // ultimo valor valido da tabela
 
 
     ElapsedTime gateTime = new ElapsedTime();
@@ -77,6 +79,7 @@ public class RedTele extends LinearOpMode {
     boolean lastMode = false, Mode = false;
     boolean lastRT = false, RT_ON = false;
     boolean lastTrack = false, Track = false;
+    boolean lastDown = false, lastUp = false;
 
     double lastRaw = 0, headingUnwrapped = 0;
 
@@ -100,11 +103,9 @@ public class RedTele extends LinearOpMode {
 
         //INIT
 
-        // Lido aqui (nao em static final) para pegar o autonomo que acabou de rodar
-        Pose start = StoragePosition.LastPose != null ? StoragePosition.LastPose : DEFAULT_START;
+        // Alianca vem do autonomo; sem autonomo o piloto escolhe no init (X = azul, B = vermelho)
         HiveTracking.Alliance alliance = StoragePosition.alliance != null
                 ? StoragePosition.alliance : HiveTracking.Alliance.RED;
-        boolean red = alliance == HiveTracking.Alliance.RED;
 
         turret = new TurretController(hardwareMap.get(DcMotorEx.class, "turret"));
         turret.setAngle(StoragePosition.turretDeg != null ? StoragePosition.turretDeg : DEFAULT_TURRET_DEG);
@@ -123,20 +124,14 @@ public class RedTele extends LinearOpMode {
 
 
         follower = Constants.create(hardwareMap);
-        follower.setPose(start);
-        follower.manual(0,0,0);
-        follower.update();
 
-
-        hive = new HiveTracking(start, alliance);
         vision = new VisionPoseCorrector((PinpointLocalizer) follower.localizer);
         limeLight.init(hardwareMap);
 
-        limeLight.TurnON(red, hive.isSideUp());
-
         autoPathTeleOp = new AutoPathTeleOp(follower);
         FieldCentric fieldCentric = new FieldCentric(follower);
-        fieldCentric.resetHeading();
+        // frente do piloto = heading da largada (90 graus), nao para onde o robo terminou o autonomo
+        fieldCentric.setForward(DEFAULT_START.heading());
 
         indicator.init(hardwareMap);
         indicator.setColorBasedInNumber(0);
@@ -144,12 +139,29 @@ public class RedTele extends LinearOpMode {
 
 
         gateServo.ShooterIsWorking(false);
-        telemetry.addData("Pose inicial", "%s (%.1f, %.1f, %.0f)",
-                StoragePosition.LastPose != null ? "AUTONOMO" : "PADRAO",
-                start.x(), start.y(), Math.toDegrees(start.heading()));
-        telemetry.addData("Turret inicial", "%.1f", turret.angleDeg);
-        telemetry.update();
-        waitForStart();
+
+        // Init: sem autonomo, escolhe a alianca no gamepad1
+        while (opModeInInit()) {
+            if (StoragePosition.alliance == null) {
+                if (gamepad1.x) alliance = HiveTracking.Alliance.BLUE;
+                if (gamepad1.b) alliance = HiveTracking.Alliance.RED;
+            }
+            telemetry.addData("Alianca", "%s (%s)", alliance,
+                    StoragePosition.alliance != null ? "do AUTONOMO" : "X = azul, B = vermelho");
+            telemetry.addData("Pose inicial", StoragePosition.LastPose != null
+                    ? "AUTONOMO" : "PADRAO (robo na largada DOWN da alianca)");
+            telemetry.addData("Turret inicial", "%.1f", turret.angleDeg);
+            telemetry.update();
+        }
+
+        boolean red = alliance == HiveTracking.Alliance.RED;
+        Pose start = StoragePosition.LastPose != null ? StoragePosition.LastPose
+                : (red ? HiveTracking.StartPose.RED_DOWN : HiveTracking.StartPose.BLUE_DOWN).toPose();
+        follower.setPose(start);
+        follower.manual(0,0,0);
+        follower.update();
+        hive = new HiveTracking(start, alliance);
+        limeLight.TurnON(red, hive.isSideUp());
         lastRaw = Math.toDegrees(follower.pose().heading());
         vision.reset();
         while(opModeIsActive()){
@@ -209,8 +221,8 @@ public class RedTele extends LinearOpMode {
 
             else if (!PosPressed && !follower.following()) follower.manual(0,0,0);
 
-            else autoPathTeleOp.GoToPosition(gamepad1.dpad_left, false,
-                        gamepad1.dpad_down, gamepad1.dpad_up,
+            else autoPathTeleOp.GoToPosition(gamepad2.dpad_left && red, gamepad2.dpad_left && !red, // park da alianca
+                        gamepad2.dpad_down, gamepad2.dpad_up,
                         false, false, false, false );
 
             if (reset) fieldCentric.resetHeading();
@@ -242,7 +254,7 @@ public class RedTele extends LinearOpMode {
             }
             hive.update(fx, fy);
 
-            feeder.activate(gamepad1.y, gamepad1.right_bumper);
+            feeder.activate(gamepad1.y || gamepad2.left_bumper, gamepad1.right_bumper || gamepad2.right_bumper);
 
             // TURRET: gamepad2 A liga/desliga o tracking; desligado = gatilhos do gamepad2
             Track = button.IsActivate(gamepad2.a, lastTrack, Track);
@@ -257,13 +269,23 @@ public class RedTele extends LinearOpMode {
                 turret.update(tracker.getTargetVelocity(), v);
             } else {
                 turret.enabled = false;
-                turret.manualPower = gamepad2.right_trigger - gamepad2.left_trigger;
+                double direita = gamepad1.dpad_right ? 0.5 : 0;
+                double esquerda = gamepad2.dpad_left ? 0.5 : 0;
+                turret.manualPower =  direita - esquerda;
                 turret.update(0, v);
             }
 
 
-            shooter.Activate(RT_ON, 1500);
-            midTake.Activate(RT_ON, 2, 15.5, 0, 0, 15);
+            // Shooter pela distancia horizontal (odometria) ate a hive; NaN na tabela = segura o ultimo
+            double distHive = hive.distanceFromTurretToHive(fx, fy, raw);
+            double vel = ValuesToShoot.motorPower(distHive);
+            if (!Double.isNaN(vel)) InitialshooterVel = vel;
+
+            if (gamepad1.dpad_down && !lastDown) InitialshooterVel -= 20;
+            if (gamepad1.dpad_up && !lastUp) InitialshooterVel += 20;
+
+            shooter.Activate(RT_ON, InitialshooterVel);
+            midTake.Activate(RT_ON, 2, 15.5, 0, 0, InitialshooterVel + 50);
             //midTake.runWithout(RT_ON, 0.8f);
 
             gateServo.ShooterIsWorking(RT_ON && gateTime.milliseconds() > 800);
@@ -272,7 +294,7 @@ public class RedTele extends LinearOpMode {
 
 
             Quant = sensor.CountBall(false, 35, 75, 2);
-            if (gamepad1.left_stick_button) sensor.ResetBallCounter();
+            if (gamepad1.left_stick_button || gamepad2.back) sensor.ResetBallCounter();
 
             //COLOR BASED IN BALL's COUNTER
 
@@ -286,18 +308,10 @@ public class RedTele extends LinearOpMode {
 
             telemetry.addData("Mode", Mode ? "FieldCentric" : "Normal");
             telemetry.addData("Holding", Hold);
-            telemetry.addData("BALL", Quant);
             telemetry.addLine("====================================");
             telemetry.addData("Tracking (g2 A)", Track ? tracker.state : "OFF");
-            telemetry.addData("Travado", Track && tracker.isLocked());
-            telemetry.addData("Alvo / ang", "%.1f / %.1f", turret.getTarget(), turret.angleDeg);
-            telemetry.addData("Bias", "%.1f", tracker.getOdoBias());
-            telemetry.addData("Vision", vision.getStatus() + " | correcoes: " + vision.getCorrections());
-            telemetry.addData("Turret ang", turret.angleDeg);
-            telemetry.addData("Turret power", turret.getLastPower());
-            telemetry.addData("Potência Direita", gamepad1.right_trigger);
-            telemetry.addData("Manual Power", turret.manualPower);
-            telemetry.addData("Turret Angle", turret.angleDeg);
+            telemetry.addLine("================================================");
+            telemetry.addData("RPM", InitialshooterVel);
             telemetry.update();
 
 
@@ -307,10 +321,13 @@ public class RedTele extends LinearOpMode {
         turret.enabled = false;
         turret.manualPower = 0;
         turret.update(0, volt != null ? volt.getVoltage() : 12.0);
-        // Partida acabou: nao reaproveitar esta pose numa TeleOp futura sem autonomo
-        StoragePosition.LastPose = null;
-        StoragePosition.alliance = null;
-        StoragePosition.turretDeg = null;
+        // So Init+Stop (sem Start): nada se mexeu, mantem o que o autonomo salvou.
+        // Partida rodou: pose velha nao serve (robo e carregado), mas a turret continua onde parou.
+        if (isStarted()) {
+            StoragePosition.LastPose = null;
+            StoragePosition.alliance = null;
+        }
+        StoragePosition.turretDeg = turret.angleDeg;
         Leftramp.Position(false);
         Rightramp.Position(false);
         gateServo.ShooterIsWorking(false);

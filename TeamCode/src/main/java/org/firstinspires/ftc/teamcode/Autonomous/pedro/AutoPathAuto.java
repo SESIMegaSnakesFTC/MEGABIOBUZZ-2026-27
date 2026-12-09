@@ -43,6 +43,11 @@ public class AutoPathAuto {
         RETA   // linha direta até o destino: NÃO desvia do meio, cuidado com a hive
     }
 
+    /** Muda a velocidade dos proximos paths (fracao 0-1 da velocidade maxima). Vale ate mudar de novo; por antes do goTo. */
+    public Command velocidade(double fracao) {
+        return instant(() -> Constants.foresightConfigAuto.maxPathSpeed.set(fracao));
+    }
+
     /** Heading FIXO. */
     public Command goTo(HiveTracking.StartPose destino, double timeoutSeg) {
         return goTo(destino, timeoutSeg, Heading.FIXO);

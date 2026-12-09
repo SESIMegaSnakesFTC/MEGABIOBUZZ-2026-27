@@ -14,19 +14,31 @@ public class HiveTracking {
 
 
         //CORNER
-        RIGHT_UP_CORNER (Alliance.RED, 114, 118, -90),
+        RED_RIGHT_UP_CORNER (Alliance.RED, 116, 120, 90),
+        RED_RIGHT_DOWN_CORNER (Alliance.RED, 116, 21, 90),
+        RED_LEFT_DOWN_CORNER (Alliance.RED, 22, 21, 90),
+        RED_LEFT_UP_CORNER (Alliance.RED, 22, 120, 90),
+
+        //=====================================================================
+
+        BLUE_RIGHT_UP_CORNER (Alliance.BLUE, 116, 120, 90),
+        BLUE_RIGHT_DOWN_CORNER (Alliance.BLUE, 116, 21, 90),
+        BLUE_LEFT_UP_CORNER (Alliance.BLUE, 22, 120, 90),
+        BLUE_LEFT_DOWN_CORNER (Alliance.RED, 22, 21, 90),
+
+
 
         //RED
         RED_DOWN(Alliance.RED, 62.0, 8.0, 90.0),
         RED_DOWNAUTO(Alliance.RED, 62.7, 8, 180),
-        RED_UP(Alliance.RED, 57.0, 137.5, 90.0),
+        RED_UP(Alliance.RED, 62.0, 137.5, 90.0),
 
 
         //BLUE
-        BLUE_DOWN(Alliance.BLUE, 82.0, 8.0, 90.0),
+        BLUE_DOWN(Alliance.BLUE, 83.0, 8.0, 90.0),
         BLUE_DOWNAUTO(Alliance.BLUE, 82.0, 8.0, 0),
-        BLUE_UP(Alliance.BLUE, 84.0, 137.5, 90.0),
-        BLUE_UPAUTO(Alliance.BLUE, 79.5, 137.5, 0),
+        BLUE_UP(Alliance.BLUE, 86.0, 137.5, 90.0),
+        BLUE_UPAUTO(Alliance.BLUE, 79, 133, 0),
 
         //FOR AUTOPATH TeleOp || Autonomous
 
@@ -38,7 +50,7 @@ public class HiveTracking {
         RED_MIDDLE(Alliance.RED, 70.7, 117.7, 0),//UP
 
 
-        RED_GARDEN(Alliance.RED, 8.75, 8.48, 180),
+        RED_GARDEN(Alliance.RED, 9.7, 8.48, 180),
         RED_Ushoot(Alliance.RED, 56, 122, -90),
         RED_Dshoot(Alliance.RED, 56, 13, 90),
 
@@ -52,7 +64,7 @@ public class HiveTracking {
 
         //==========================================
 
-        BLUE_GARDEN(Alliance.BLUE, 132.25, 132.52, 0),
+        BLUE_GARDEN(Alliance.BLUE, 133, 133, 0),
         BLUE_Ushoot(Alliance.BLUE, 83, 122, -90),
         BLUE_Dshoot(Alliance.BLUE, 83, 13, 90),
 
@@ -62,6 +74,7 @@ public class HiveTracking {
         BLUE_DWNFflower (Alliance.BLUE, 94.5, 22.7, -90),
         BLUE_DWNFflowerAUTO (Alliance.BLUE, 92, 22.7, -90),
         BLUE_DWNGflower (Alliance.BLUE, 94.5, 9.2, -90),
+        BLUE_MIDGflowerAUTO (Alliance.BLUE, 130.5, 94.7, 0), // shortcut: espelhado do RED (G + 2.5 in), medir
 
 
 
@@ -100,8 +113,8 @@ public class HiveTracking {
     private static final double BLUE_UP_X = 84.0, BLUE_UP_Y = 84.0;
 
     // ---------- IDs das AprilTags ----------
-    public static final int[] RED_DOWN_TAGS = {30, 31, 32, 33};
-    public static final int[] RED_UP_TAGS = {34, 35, 36, 37};
+    public static final int[] RED_DOWN_TAGS = {34, 35, 36, 37};
+    public static final int[] RED_UP_TAGS = {30, 31, 32, 33};
     public static final int[] BLUE_DOWN_TAGS = {38, 39, 40, 41};
     public static final int[] BLUE_UP_TAGS = {42, 43, 44, 45};
 
@@ -116,16 +129,16 @@ public class HiveTracking {
         // Medido com a Limelight (Tag Size 80,3 mm). Y = face das tags; X centralizado
         // na hive (tags simetricas na boca), mantendo o espacamento medido.
         // Mesmos valores do Limelight/hives_vermelhas.fmap -> mudar os dois juntos.
-        // RED_DOWN (face aponta para -y)
-        tag(30, 51.5, 60);
-        tag(31, 55.4, 60);
-        tag(32, 60.6, 60);
-        tag(33, 64.5, 60);
-        // RED_UP (face aponta para +y)
-        tag(34, 64.3, 83.7);
-        tag(35, 60.8, 83.7);
-        tag(36, 55.2, 83.7);
-        tag(37, 51.7, 83.7);
+        // RED_DOWN (face aponta para -y) - IDs fisicos 34-37 (confirmado na Limelight 09/12/2026)
+        tag(30, 64.3, 83.7);
+        tag(31, 60.8, 83.7);
+        tag(32, 55.2, 83.7);
+        tag(33, 51.7, 83.7);
+        // RED_UP (face aponta para +y) - IDs fisicos 30-33
+        tag(34, 51.5, 60);
+        tag(35, 55.4, 60);
+        tag(36, 60.6, 60);
+        tag(37, 64.5, 60);
         //BLUE_DOWN
         tag(38, 77.5, 60);
         tag(39, 81.1, 60);
@@ -178,6 +191,11 @@ public class HiveTracking {
     private final double divisorY;
     private boolean sideUp;
 
+    // Robo no lado X da outra alianca (vermelho: x > 72; azul: x < 72)
+    private static final double FIELD_CENTER_X = 72.0;
+    private static final double OPPOSITE_HYSTERESIS_IN = 2.0;
+    private boolean oppositeSide;
+
     public HiveTracking(StartPose start) {
         this(start.toPose(), start.alliance);
     }
@@ -199,6 +217,12 @@ public class HiveTracking {
 
         divisorY = (hiveUpY + hiveDownY) / 2.0;
         sideUp = pose.y() > divisorY;
+        oppositeSide = intoOppositeSide(pose.x()) > 0;
+    }
+
+    /** > 0 = polegadas para dentro do lado da outra alianca. */
+    private double intoOppositeSide(double x) {
+        return alliance == Alliance.RED ? x - FIELD_CENTER_X : FIELD_CENTER_X - x;
     }
 
 
@@ -212,7 +236,29 @@ public class HiveTracking {
         } else {
             if (y > divisorY + HYSTERESIS_IN) sideUp = true;
         }
+        double d = intoOppositeSide(x);
+        if (oppositeSide) {
+            if (d < -OPPOSITE_HYSTERESIS_IN) oppositeSide = false;
+        } else {
+            if (d > OPPOSITE_HYSTERESIS_IN) oppositeSide = true;
+        }
         return sideUp;
+    }
+
+    public boolean isOppositeSide() {
+        return oppositeSide;
+    }
+
+    /**
+     * Graus extras na mira com o robo no lado da outra alianca: soma no sentido em que a
+     * mira ja desvia da frente da hive (embaixo a frente e +y, em cima -y). Fora disso, 0.
+     */
+    public double extraAimDeg(double x, double y, double headingFieldDeg) {
+        if (!oppositeSide) return 0;
+        double[] axis = turretAxis(x, y, headingFieldDeg);
+        double bearing = Math.toDegrees(Math.atan2(getHiveY() - axis[1], getHiveX() - axis[0]));
+        double desvio = normalize180(bearing - (sideUp ? -90.0 : 90.0));
+        return Math.signum(desvio) * TurretConfig.oppositeSideExtraDeg;
     }
 
     public boolean isSideUp() {

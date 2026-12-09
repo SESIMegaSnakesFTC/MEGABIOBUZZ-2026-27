@@ -16,7 +16,7 @@ public class LimeLight {
 
     private ElapsedTime timerHIVE_DOWN;
 
-    private final double heightLimelight = 25; //CM
+    private final double heightLimelight = 34.09; //CM
     private final double inclinationLimelight = 55;//Graus
     private final double heightHive = 110;
     private Limelight3A limelight3A;
@@ -65,7 +65,7 @@ public class LimeLight {
 
         limelight3A.setPollRateHz(90);   // poll rate antes do start()
         limelight3A.start();
-        setPipeline( RedSideUP ? 0 : 1 ); /**0 ->**/
+        setPipeline( RedSideUP ? 1 : 0 ); /**0 ->**/
 
     }
 
@@ -83,7 +83,7 @@ public class LimeLight {
 
     /** Troca o pipeline quando a hive muda. So manda o comando se mudou de fato. */
     public void setSide(boolean red, boolean sideUp){
-        setPipeline(red ? (sideUp ? 0 : 1) : (sideUp ? 2 : 3));
+        setPipeline(red ? (sideUp ? 1 : 0) : (sideUp ? 2 : 3)); // red: pipe 0 = tags 34-37 (hive DOWN), 1 = 30-33 (hive UP)
     }
 
     private void setPipeline(int index){
@@ -155,6 +155,7 @@ public class LimeLight {
         return a + (b - a) * (angle - lo);
     }
     public double getTY(){
-        return limelight3A.getLatestResult().getTy();
+        LLResult r = limelight3A.getLatestResult();
+        return r == null ? 0 : r.getTy();   // 0 = sem resultado
     }
 }

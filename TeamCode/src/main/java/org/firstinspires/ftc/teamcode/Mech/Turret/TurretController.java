@@ -39,6 +39,11 @@ public class TurretController {
         target = Double.isNaN(best) ? clamp(deg, TurretConfig.minDeg, TurretConfig.maxDeg) : best;
     }
 
+    /** Alvo exato, sem trocar pelo equivalente +-360 mais perto (ex.: guardar em -180, nao +180). */
+    public void setTargetExact(double deg) {
+        target = clamp(deg, TurretConfig.minDeg, TurretConfig.maxDeg);
+    }
+
     // Define o angulo atual (ex.: angulo final do autonomo); o encoder foi zerado no construtor
     public void setAngle(double deg) {
         offsetDeg = deg - motor.getCurrentPosition() / TurretConfig.ticksPerDeg();

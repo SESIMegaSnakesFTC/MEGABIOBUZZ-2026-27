@@ -6,7 +6,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 public class RightRampServo {
 
     private Servo rightRampServo;
-    float Open = 0.6f, Closed = 0.79f;
+    float Open = 0.6f, Closed = 0.805f;
 
     public void init(HardwareMap hardwareMap){
 

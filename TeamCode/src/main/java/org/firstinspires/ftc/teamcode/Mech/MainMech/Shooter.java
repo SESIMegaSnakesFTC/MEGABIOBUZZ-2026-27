@@ -13,10 +13,11 @@ public class Shooter {
     VoltageSensor battery;
     ElapsedTime timer = new ElapsedTime();
 
-    private final double p = 62;
+    private final double p = 64;
 
-    static final double BasePotence = 16;
-    static final double PorcentOfBatteryOf = 12.46;
+    static final double BasePotence = 15.5;
+    static final double PorcentOfBatteryOf = 13.25;
+    static final double d = 5;
 
     double lastF = BasePotence;
     double cachedVolts;
@@ -71,7 +72,7 @@ public class Shooter {
 
             if(Math.abs(f - lastF) > 0.05){
 
-                shooter.setVelocityPIDFCoefficients(p, 0,0, f);
+                shooter.setVelocityPIDFCoefficients(p, 0,d, f);
                 lastF = f;
             }
 
