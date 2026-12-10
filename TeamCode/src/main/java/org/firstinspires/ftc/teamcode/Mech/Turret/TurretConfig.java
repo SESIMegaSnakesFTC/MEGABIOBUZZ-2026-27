@@ -134,7 +134,7 @@ public class TurretConfig {
 
         // ---------- Quanto corrigir ----------
         /** Fracao do erro medio de posicao aplicada por correcao (0..1). 1 = pula direto. */
-        public static double positionGain = 1.0;   // passa a posicao da Limelight inteira para os pods
+        public static double positionGain = 0.5;   // meio a meio: pose nova = 50% Limelight + 50% pods
         /** Corrigir heading pela visao? Comecar false: o IMU do Pinpoint costuma ser melhor. */
         public static boolean correctHeading = false;
         public static double headingGain = 0.3;
