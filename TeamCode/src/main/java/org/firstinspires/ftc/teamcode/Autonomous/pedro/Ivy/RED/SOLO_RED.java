@@ -96,6 +96,7 @@ public class SOLO_RED extends OpMode {
     private final ElapsedTime timeSeeTag = new ElapsedTime();
     private LLResult ll;
     private final ElapsedTime timerVerifyHive = new ElapsedTime();
+    private final ElapsedTime semTag = new ElapsedTime();
     private double lastHead, headUnwrapped;
     private double voltage = 13.24;
     private boolean correcting = false, corrected = false;
@@ -183,20 +184,21 @@ public class SOLO_RED extends OpMode {
                         autoPathAuto.velocidade(0.4),
 
 
+                        instant(this::OpenArmFlower),   // abaixa a flower para coletar no garden
                         autoPathAuto.goTo(HiveTracking.StartPose.RED_GARDEN, 3, AutoPathAuto.Heading.FIXO),
-                        waitMs(1000),
-                        instant(() -> Feeding = false),
+                        waitMs(3000),
+                        instant(() -> {Feeding = false; CloseArmFlower();}),
 
 
                         autoPathAuto.velocidade(0.8),
 
 
                         autoPathAuto.goTo(HiveTracking.StartPose.RED_LEFT_DOWN_CORNER, 3, AutoPathAuto.Heading.FIXO), // CORNER
-                        instant(timerVerifyHive::reset),
-                        instant(() -> TYinit = limeLight.getTY()),
-                        waitUntil(() -> timerVerifyHive.seconds() > 2.5),
+                        instant(() -> { timerVerifyHive.reset(); semTag.reset(); }),
+                        instant(() -> TYinit = Double.NaN),
+                        waitUntil(() -> hiveCaiu() || timerVerifyHive.seconds() > 1.5),   // sai cedo se cair
                         conditional(
-                                () -> Math.abs(TYinit - limeLight.getTY()) > 5 || !SeeingTag(),
+                                this::hiveCaiu,
 
                                 // TRUE
                                 sequential(
@@ -299,6 +301,9 @@ public class SOLO_RED extends OpMode {
         follower.update();
         Scheduler.execute();
         updateMech();
+        telemetry.addData("Hive", "TYinit %.1f | TY %.1f | tag %s",
+                TYinit, SeeingTag() ? ll.getTy() : Double.NaN, SeeingTag() ? "SIM" : "nao");
+        telemetry.update();
 
     }
 
@@ -393,6 +398,16 @@ public class SOLO_RED extends OpMode {
     private void CloseArmFlower(){
         OpenRamp = false;
     }
+    /** Hive caiu: TY mudou > 5 com a tag vista, ou tag perdida por 300 ms (ignora falha de 1 quadro). */
+    private boolean hiveCaiu(){
+        if (SeeingTag()) {
+            semTag.reset();
+            if (Double.isNaN(TYinit)) TYinit = ll.getTy();   // referencia = primeira leitura com tag
+            return Math.abs(TYinit - ll.getTy()) > 5;
+        }
+        return semTag.milliseconds() > 300;
+    }
+
     private boolean SeeingTag(){ // sem timeout
         return ll != null && ll.isValid();
     }
@@ -502,7 +517,7 @@ public class SOLO_RED extends OpMode {
         // Shooter | MidTake | Gate | Feeder
         if (!Shooting) timer.reset();   // timer conta desde que o shooter ligou
         shooter.Activate(Shooting, motorPotence);
-        midTake.followShooter(Shooting, shooter.getControlPower());
+        midTake.followShooter(Shooting, motorPotence);
         gate.ShooterIsWorking(gateOpen());
 
         feeder.activate(Intake, Feeding);   // tiro: só com o gate aberto; Intake = RB

@@ -22,9 +22,14 @@ public class Feeder {
     }
 
     public void activate(boolean LB, boolean RB){
+        activate(LB, RB, 1);
+    }
+
+    /** RB com potencia escolhida (ex.: tiro mais lento no autonomo). */
+    public void activate(boolean LB, boolean RB, double rbPower){
 
         if (RB){
-            feeder.setPower(1);
+            feeder.setPower(rbPower);
         }
         else if (LB){
             feeder.setPower(-0.4967);

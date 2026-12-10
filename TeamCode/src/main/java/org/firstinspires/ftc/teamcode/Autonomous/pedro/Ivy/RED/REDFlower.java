@@ -313,7 +313,7 @@ public class REDFlower extends OpMode {
         // Shooter | MidTake | Gate | Feeder
         if (!Shooting) timer.reset();   // timer conta desde que o shooter ligou
         shooter.Activate(Shooting, motorPotence);
-        midTake.followShooter(Shooting, shooter.getControlPower());
+        midTake.followShooter(Shooting, motorPotence);
         gate.ShooterIsWorking(gateOpen());
         Rightramp.Position(OpenRamp);
         Leftramp.Position(OpenRamp);

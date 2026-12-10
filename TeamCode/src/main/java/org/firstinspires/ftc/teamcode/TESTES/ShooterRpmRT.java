@@ -55,9 +55,9 @@ public class ShooterRpmRT extends LinearOpMode {
             lastRight = gamepad1.dpad_right;
             lastLeft = gamepad1.dpad_left;
 
-            // Controle pelo RPM do Through Bore -> mesma potencia nos dois motores
+            // Os dois motores recebem o alvo em ticks/s e usam PIDF do hub.
             shooter.Activate(rtOn, Shooter.rpmToTicks(targetRpm));   // Activate usa ticks/s do motor
-            midTake.followShooter(rtOn, shooter.getControlPower());
+            midTake.followShooter(rtOn, Shooter.rpmToTicks(targetRpm));
 
             double rpm = Math.abs(shooter.getVelocityRpm());
             boolean pronto = rtOn && Math.abs(targetRpm - rpm) < RPM_TOLERANCE;

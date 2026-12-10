@@ -96,6 +96,7 @@ public class INTERMEDIATE_BLUE extends OpMode {
     private final ElapsedTime timeSeeTag = new ElapsedTime();
     private LLResult ll;
     private final ElapsedTime timerVerifyHive = new ElapsedTime();
+    private final ElapsedTime semTag = new ElapsedTime();
     private double lastHead, headUnwrapped;
     private double voltage = 12.2;
     private boolean correcting = false, corrected = false;
@@ -183,7 +184,7 @@ public class INTERMEDIATE_BLUE extends OpMode {
 
 
                         autoPathAuto.goTo(HiveTracking.StartPose.BLUE_GARDEN, 3, AutoPathAuto.Heading.FIXO),
-                        waitMs(1000),
+                        waitMs(2000),
                         instant(() -> Feeding = false),
 
 
@@ -191,11 +192,11 @@ public class INTERMEDIATE_BLUE extends OpMode {
 
 
                         autoPathAuto.goTo(HiveTracking.StartPose.BLUE_RIGHT_UP_CORNER, 3, AutoPathAuto.Heading.FIXO), // CORNER
-                        instant(timerVerifyHive::reset),
-                        instant(() -> TYinit = limeLight.getTY()),
-                        waitUntil(() -> timerVerifyHive.seconds() > 2.5),
+                        instant(() -> { timerVerifyHive.reset(); semTag.reset(); }),
+                        instant(() -> TYinit = Double.NaN),
+                        waitUntil(() -> hiveCaiu() || timerVerifyHive.seconds() > 1.5),   // sai cedo se cair
                         conditional(
-                                () -> Math.abs(TYinit - limeLight.getTY()) > 5 || !SeeingTag(),
+                                this::hiveCaiu,
 
                                 // TRUE: hive mexeu ou sem tag -> nao atira, segue para o flower
                                 sequential(
@@ -332,6 +333,16 @@ public class INTERMEDIATE_BLUE extends OpMode {
     private void CloseArmFlower(){
         OpenRamp = false;
     }
+    /** Hive caiu: TY mudou > 5 com a tag vista, ou tag perdida por 300 ms (ignora falha de 1 quadro). */
+    private boolean hiveCaiu(){
+        if (SeeingTag()) {
+            semTag.reset();
+            if (Double.isNaN(TYinit)) TYinit = ll.getTy();   // referencia = primeira leitura com tag
+            return Math.abs(TYinit - ll.getTy()) > 5;
+        }
+        return semTag.milliseconds() > 300;
+    }
+
     private boolean SeeingTag(){ // sem timeout
         return ll != null && ll.isValid();
     }
@@ -441,7 +452,7 @@ public class INTERMEDIATE_BLUE extends OpMode {
         // Shooter | MidTake | Gate | Feeder
         if (!Shooting) timer.reset();   // timer conta desde que o shooter ligou
         shooter.Activate(Shooting, motorPotence);
-        midTake.followShooter(Shooting, shooter.getControlPower());
+        midTake.followShooter(Shooting, motorPotence);
         gate.ShooterIsWorking(gateOpen());
 
         feeder.activate(Intake, Feeding);   // tiro: só com o gate aberto; Intake = RB

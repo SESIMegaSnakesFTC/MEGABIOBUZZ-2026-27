@@ -8,7 +8,7 @@ public class TurretConfig {
     public static double gearRatio = 44.0 / 12.0;  // reducao 4 e 5
 
     // >>> Variaveis de Ajuste <<<
-    public static double kP = 0.0179;     // subir ate oscilar e voltar ~20%
+    public static double kP = 0.025;      // era 0.0179 (lenta); subir ate oscilar e voltar ~20%
     public static double kD = 0.00061;   // amortece o erro de velocidade (alvo - turret)
     public static double kS = 0.0118;     // medir com a TurretTunning (potencia minima que move)
     public static double kV = 0.0014;   // ~ 1 / velocidade maxima da turret (graus/s)

@@ -171,7 +171,7 @@ public class BLUE extends OpMode {
                         instant(() -> Feeding = true),
                         autoPathAuto.velocidade(0.4),
                         autoPathAuto.goTo(HiveTracking.StartPose.BLUE_GARDEN, 3, AutoPathAuto.Heading.FIXO),
-                        waitMs(1000),
+                        waitMs(2000),
                         instant(() -> Feeding = false),
                         autoPathAuto.velocidade(0.9),
                         autoPathAuto.goTo(HiveTracking.StartPose.RED_RIGHT_UP_CORNER, 9, AutoPathAuto.Heading.FIXO),
@@ -321,7 +321,7 @@ public class BLUE extends OpMode {
         // Shooter | MidTake | Gate | Feeder
         if (!Shooting) timer.reset();   // timer conta desde que o shooter ligou
         shooter.Activate(Shooting, motorPotence);
-        midTake.followShooter(Shooting, shooter.getControlPower());
+        midTake.followShooter(Shooting, motorPotence);
         gate.ShooterIsWorking(gateOpen());
         feeder.activate(Intake, Feeding);   // tiro: só com o gate aberto; Intake = RB
         Flower();

@@ -96,6 +96,7 @@ public class INTERMEDIARE_RED extends OpMode {
     private final ElapsedTime timeSeeTag = new ElapsedTime();
     private LLResult ll;
     private final ElapsedTime timerVerifyHive = new ElapsedTime();
+    private final ElapsedTime semTag = new ElapsedTime();
     private double lastHead, headUnwrapped;
     private double voltage = 13.24;
     private boolean correcting = false, corrected = false;
@@ -174,7 +175,7 @@ public class INTERMEDIARE_RED extends OpMode {
         // Atira 3 s -> vai ao garden com o feeder girando -> estaciona
         schedule(
                 sequential(
-                        SeeingTag(3),
+                        SeeingTag(1),
                         atirar(5000),
                         instant(() -> Feeding = true),
 
@@ -184,7 +185,7 @@ public class INTERMEDIARE_RED extends OpMode {
 
                         instant(this::OpenArmFlower),
                         autoPathAuto.goTo(HiveTracking.StartPose.RED_GARDEN, 3, AutoPathAuto.Heading.FIXO),
-                        waitMs(1900),
+                        waitMs(3000),
                         instant(() -> Feeding = false),
 
 
@@ -192,11 +193,11 @@ public class INTERMEDIARE_RED extends OpMode {
 
 
                         autoPathAuto.goTo(HiveTracking.StartPose.RED_LEFT_DOWN_CORNER, 3, AutoPathAuto.Heading.FIXO), // CORNER
-                        instant(timerVerifyHive::reset),
-                        instant(() -> TYinit = limeLight.getTY()),
-                        waitUntil(() -> timerVerifyHive.seconds() > 2.5),
+                        instant(() -> { timerVerifyHive.reset(); semTag.reset(); }),
+                        instant(() -> TYinit = Double.NaN),
+                        waitUntil(() -> hiveCaiu() || timerVerifyHive.seconds() > 1.5),   // sai cedo se cair
                         conditional(
-                                () -> Math.abs(TYinit - limeLight.getTY()) > 5 || !SeeingTag(),
+                                this::hiveCaiu,
 
                                 // TRUE: hive mexeu ou sem tag -> nao atira, segue para o flower
                                 sequential(
@@ -225,7 +226,7 @@ public class INTERMEDIARE_RED extends OpMode {
                         autoPathAuto.goTo(HiveTracking.StartPose.RED_LEFT_DOWN_CORNER, 5, AutoPathAuto.Heading.FIXO),
                         autoPathAuto.goTo(HiveTracking.StartPose.RED_DOWNAUTO, 5, AutoPathAuto.Heading.FIXO),
                         // espera a tag por no max 1.5 s, senao atira mesmo assim
-                        SeeingTag(1.5),
+                        SeeingTag(0.8),
                         atirar(3000),
                         autoPathAuto.goTo(HiveTracking.StartPose.RED_LEFT_DOWN_CORNER, 5, AutoPathAuto.Heading.FIXO),
                         parallel(
@@ -241,6 +242,9 @@ public class INTERMEDIARE_RED extends OpMode {
         follower.update();
         Scheduler.execute();
         updateMech();
+        telemetry.addData("Hive", "TYinit %.1f | TY %.1f | tag %s",
+                TYinit, SeeingTag() ? ll.getTy() : Double.NaN, SeeingTag() ? "SIM" : "nao");
+        telemetry.update();
 
     }
 
@@ -335,6 +339,16 @@ public class INTERMEDIARE_RED extends OpMode {
     private void CloseArmFlower(){
         OpenRamp = false;
     }
+    /** Hive caiu: TY mudou > 5 com a tag vista, ou tag perdida por 300 ms (ignora falha de 1 quadro). */
+    private boolean hiveCaiu(){
+        if (SeeingTag()) {
+            semTag.reset();
+            if (Double.isNaN(TYinit)) TYinit = ll.getTy();   // referencia = primeira leitura com tag
+            return Math.abs(TYinit - ll.getTy()) > 5;
+        }
+        return semTag.milliseconds() > 300;
+    }
+
     private boolean SeeingTag(){ // sem timeout
         return ll != null && ll.isValid();
     }
@@ -444,7 +458,7 @@ public class INTERMEDIARE_RED extends OpMode {
         // Shooter | MidTake | Gate | Feeder
         if (!Shooting) timer.reset();   // timer conta desde que o shooter ligou
         shooter.Activate(Shooting, motorPotence);
-        midTake.followShooter(Shooting, shooter.getControlPower());
+        midTake.followShooter(Shooting, motorPotence);
         gate.ShooterIsWorking(gateOpen());
 
         feeder.activate(Intake, Feeding);   // tiro: só com o gate aberto; Intake = RB

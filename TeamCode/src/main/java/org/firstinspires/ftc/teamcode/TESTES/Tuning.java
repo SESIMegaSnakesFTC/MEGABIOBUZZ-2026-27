@@ -95,7 +95,7 @@ public class Tuning extends LinearOpMode {
             // ---- mecanismos ----
             shooter.setPIDF(v[1], v[2], v[3], v[4]);
             shooter.Activate(ligado, v[0]);
-            midTake.followShooter(ligado, shooter.getControlPower());
+            midTake.followShooter(ligado, v[0]);
             gate.ShooterIsWorking(gateAberto);
             feeder.activate(false, gamepad1.right_trigger > 0.5);
             if (ligado) hood.forceDown();

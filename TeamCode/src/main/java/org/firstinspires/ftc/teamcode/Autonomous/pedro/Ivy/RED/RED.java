@@ -87,6 +87,7 @@ public class RED extends OpMode {
 
     //FOR HIVE VERIFYCATION
     private double TYinit;
+    private static final double FEED_POWER_TIRO = 0.8;   // feedback: feeder rapido demais no tiro
     private boolean HiveDown;
 
     //==============================
@@ -178,7 +179,7 @@ public class RED extends OpMode {
                         instant(() -> Feeding = true),
                         autoPathAuto.velocidade(0.3),
                         autoPathAuto.goTo(HiveTracking.StartPose.RED_GARDEN, 3, AutoPathAuto.Heading.FIXO),
-                        waitMs(1000),
+                        waitMs(2000),
                         instant(() -> Feeding = false),
                         autoPathAuto.velocidade(1),
                         autoPathAuto.goTo(HiveTracking.StartPose.RED_LEFT_DOWN_CORNER, 3, AutoPathAuto.Heading.FIXO),
@@ -304,11 +305,7 @@ public class RED extends OpMode {
         return sequential(
                 instant(() -> {Shooting = true; Feeding = true;}),
                 waitUntil(this::gateOpen),
-                waitMs(1500),
-                instant(() -> {Intake = true; Feeding = false;}),
-                waitMs(150),
-                instant(() -> {Feeding = true; Intake = false;}),
-                waitMs(ms-1700),
+                waitMs(ms),
                 fimTiro()
 
         );
@@ -400,10 +397,10 @@ public class RED extends OpMode {
         // Shooter | MidTake | Gate | Feeder
         if (!Shooting) timer.reset();   // timer conta desde que o shooter ligou
         shooter.Activate(Shooting, motorPotence);
-        midTake.followShooter(Shooting, shooter.getControlPower());
+        midTake.followShooter(Shooting, motorPotence);
         gate.ShooterIsWorking(gateOpen());
 
-        feeder.activate(Intake, Feeding);   // tiro: só com o gate aberto; Intake = RB
+        feeder.activate(Intake, Feeding, Shooting ? FEED_POWER_TIRO : 1);   // tiro mais lento   // tiro: só com o gate aberto; Intake = RB
         Flower();
         // Contador de bolas -> cor do indicador
         indicator.setColorBasedInNumber(sensor.CountBall(false, 35, 75, 2));

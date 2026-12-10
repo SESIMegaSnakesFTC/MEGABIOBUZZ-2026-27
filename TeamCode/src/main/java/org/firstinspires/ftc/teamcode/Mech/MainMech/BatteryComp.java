@@ -6,7 +6,7 @@ import com.qualcomm.robotcore.hardware.VoltageSensor;
 // Fator NOMINAL_V / tensao filtrada: multiplica o PIDF do shooter e do midTake
 public class BatteryComp {
 
-    public static double NOMINAL_V = 13.25;
+    public static double NOMINAL_V = 13.24;
     public static double MIN_FACTOR = 0.85, MAX_FACTOR = 1.20;
     public static double ALPHA = 0.1;
     /** 1 = igual ao Shooter antigo (F x 13.25 / tensao). */

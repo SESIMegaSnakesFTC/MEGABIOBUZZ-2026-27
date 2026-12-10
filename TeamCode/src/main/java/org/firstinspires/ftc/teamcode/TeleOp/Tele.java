@@ -89,7 +89,6 @@ public class Tele extends LinearOpMode {
 
     //====================================
 
-    double compensation = 0;
     double holdX;
     double holdY;
     Pose holdPos;
@@ -291,14 +290,20 @@ public class Tele extends LinearOpMode {
             double vel = ValuesToShoot.motorPower(distHive);
             if (!Double.isNaN(vel)) InitialshooterVel = vel;
 
-            if (gamepad1.dpad_down && !lastDown) compensation -= 20;
-            if (gamepad1.dpad_up && !lastUp) compensation += 20;
+            // dpad ^ v: F do shooter e do midTake juntos (o Activate reenvia com o fator de bateria)
+            double passoF = 0;
+            if (gamepad1.dpad_up && !lastUp) passoF = 0.1;
+            if (gamepad1.dpad_down && !lastDown) passoF = -0.1;
+            if (passoF != 0) {
+                shooter.setPIDF(Shooter.kP, Shooter.kI, Shooter.kD, Math.max(0, Shooter.kF + passoF));
+                MidTake.FOLLOW_F = Math.max(0, MidTake.FOLLOW_F + passoF);
+            }
             lastDown = gamepad1.dpad_down;
             lastUp = gamepad1.dpad_up;
 
-            double alvoRpm = Math.max(0, InitialshooterVel + compensation);
+            double alvoRpm = Math.max(0, InitialshooterVel);
             shooter.Activate(RT_ON, alvoRpm);
-            midTake.followShooter(RT_ON, shooter.getControlPower());
+            midTake.followShooter(RT_ON, alvoRpm);
             //midTake.runWithout(RT_ON, 0.8f);
 
             //just run this shit
@@ -328,8 +333,8 @@ public class Tele extends LinearOpMode {
             telemetry.addLine("====================================");
             telemetry.addData("Tracking (g2 A)", Track ? tracker.state : "OFF");
             telemetry.addLine("================================================");
-            telemetry.addData("Shooter alvo", "%.0f ticks/s (%.0f RPM) | ajuste dpad %+.0f",
-                    alvoRpm, Shooter.ticksToRpm(alvoRpm), compensation);
+            telemetry.addData("Shooter alvo", "%.0f ticks/s (%.0f RPM)", alvoRpm, Shooter.ticksToRpm(alvoRpm));
+            telemetry.addData("F (dpad ^ v)", "shooter %.2f | midTake %.2f", Shooter.kF, MidTake.FOLLOW_F);
             telemetry.addData("Shooter medido", "%.0f ticks/s (%.0f RPM) | %s",
                     shooter.getVelocity(), shooter.getVelocityRpm(), RT_ON ? "LIGADO" : "desligado");
             telemetry.addData("Potencia comandada", "shooter=%.3f | midTake=%.3f",
