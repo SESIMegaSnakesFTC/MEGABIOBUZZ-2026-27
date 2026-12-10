@@ -165,9 +165,9 @@ public class TurretTracking {
 
         // ODOMETRIA PRIMEIRO: a Limelight so corrige depois de 7 s vendo as tags sem parar.
         contaTempoVendo(r, hive, now);
-        if (!isVisionWindowOpen() || now < ignoreUntilMs) fresh = false;
-        // A Limelight so corrige a POSE dos pods; a turret mira so pela pose (sem bias de camera)
-        if (!TurretConfig.turretVisionBias) fresh = false;
+        // Ajuste FINO da mira pela camera: sempre que ve as tags (a pose dos pods ja leva a turret
+        // perto; a camera tira o erro que sobra). So para logo depois de uma correcao de pose.
+        if (now < ignoreUntilMs || !TurretConfig.turretVisionBias) fresh = false;
 
         if (fresh && r.getTimestamp() != lastTs) {
             double latencyMs = r.getStaleness() + r.getCaptureLatency() + r.getTargetingLatency();
@@ -220,16 +220,6 @@ public class TurretTracking {
                     good = true;
                     seen++;
                     lastValidMs = now;
-                    // so conta frame que ja CONCORDA com a mira (convergiu); com o passo
-                    // limitado, um erro grande leva alguns frames a mais
-                    if (Math.abs(normalize180(lastMeasBias - odoBias)) < 1.5) fixFrames++;
-                    // frames bons suficientes: correcao feita -> volta para so odometria
-                    if (fixFrames >= TurretConfig.visionFixFrames) {
-                        firstFixDone = true;
-                        windowUntilMs = 0;
-                        fixFrames = 0;
-                        fixes++;
-                    }
                 } else {
                     good = seen > 0;   // frame suspeito: nao mexe no bias nem no estado
                 }

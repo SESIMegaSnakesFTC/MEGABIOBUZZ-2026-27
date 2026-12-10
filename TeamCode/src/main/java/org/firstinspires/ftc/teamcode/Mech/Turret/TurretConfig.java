@@ -21,7 +21,7 @@ public class TurretConfig {
     public static double minDeg = -200, maxDeg = 200;
 
     // 1 tick do encoder = ~0.68 graus; zona morta menor que isso faz a turret ficar "cacando"
-    public static double deadbandDeg = 1.0;
+    public static double deadbandDeg = 0.5;   // erro aceito parado (era 1.0): mira mais certinha
     public static double maxPower = 0.92;
     public static double nominalV = 12.0;
 
@@ -36,7 +36,7 @@ public class TurretConfig {
     public static long visionSeeMs = 7000;
     /** false = a Limelight NAO mexe direto na mira da turret: so corrige a pose dos pods,
      *  e turret, hood e shooter seguem a pose. true = volta a corrigir a mira pela camera. */
-    public static boolean turretVisionBias = false;
+    public static boolean turretVisionBias = true;   // camera faz o ajuste fino da mira sempre que ve as tags
     /** Tag sumiu por mais que isso (ms): o contador dos 7 s recomeca. */
     public static long visionLostMs = 300;
     /** Correcao maxima da mira por frame da Limelight (graus). Menor = corrige mais devagar, sem passar. */
@@ -134,7 +134,7 @@ public class TurretConfig {
 
         // ---------- Quanto corrigir ----------
         /** Fracao do erro medio de posicao aplicada por correcao (0..1). 1 = pula direto. */
-        public static double positionGain = 0.5;   // meio a meio: pose nova = 50% Limelight + 50% pods
+        public static double positionGain = 0.8;   // pose nova = 80% Limelight + 20% pods
         /** Corrigir heading pela visao? Comecar false: o IMU do Pinpoint costuma ser melhor. */
         public static boolean correctHeading = false;
         public static double headingGain = 0.3;
