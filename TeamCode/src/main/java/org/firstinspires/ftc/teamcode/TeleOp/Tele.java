@@ -293,6 +293,8 @@ public class Tele extends LinearOpMode {
 
             if (gamepad1.dpad_down && !lastDown) compensation -= 20;
             if (gamepad1.dpad_up && !lastUp) compensation += 20;
+            lastDown = gamepad1.dpad_down;
+            lastUp = gamepad1.dpad_up;
 
             double alvoRpm = Math.max(0, InitialshooterVel + compensation);
             shooter.Activate(RT_ON, alvoRpm);
