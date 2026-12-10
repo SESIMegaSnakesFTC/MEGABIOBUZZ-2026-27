@@ -29,7 +29,7 @@ public class TurretConfig {
     public static double alpha = 0.6;
     public static double lockToleranceDeg = 2;
     // Mira extra com o robo no lado da outra alianca (HiveTracking.extraAimDeg). 0 = desliga.
-    public static double oppositeSideExtraDeg = 4.5;
+    public static double oppositeSideExtraDeg = 3.5;
     public static long maxStaleMs = 110;
     public static long lostTimeoutMs = 300;
     public static int confirmFrames = 3;

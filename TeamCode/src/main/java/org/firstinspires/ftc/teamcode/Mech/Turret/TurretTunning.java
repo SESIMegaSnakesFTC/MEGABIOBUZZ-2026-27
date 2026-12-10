@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.Mech.Turret;
 
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
@@ -11,6 +12,7 @@ import org.firstinspires.ftc.teamcode.Mech.Turret.TurretController;
 
 
 
+@Disabled
 @TeleOp(name = "TurretTuning", group = "Turret")
 public class TurretTunning extends LinearOpMode {
 

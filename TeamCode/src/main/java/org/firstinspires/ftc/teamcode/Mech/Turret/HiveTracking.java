@@ -55,7 +55,7 @@ public class HiveTracking {
         RED_Dshoot(Alliance.RED, 56, 13, 90),
 
         //FLOWER
-        RED_MIDFflower(Alliance.RED, 22.5, 46.5, 180),
+        RED_MIDFflower(Alliance.RED, 22.5, 47.5, 180),
         RED_MIDGflower(Alliance.RED, 12.5, 46.5, 180),
         RED_MIDGflowerAUTO(Alliance.RED, 10, 46.5, 180),
         RED_UPFflower (Alliance.RED, 46.7, 118.5, 90),

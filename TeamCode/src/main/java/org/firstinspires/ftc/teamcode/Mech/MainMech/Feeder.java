@@ -36,8 +36,4 @@ public class Feeder {
         //Porém faz o robô elevar o gasto energético
     }
 
-    public double getHoodPos(){
-        return feeder.getCurrentPosition();
-        //Vou usar o External encoder do hood na porta de encoder do feeder
-    }
 }

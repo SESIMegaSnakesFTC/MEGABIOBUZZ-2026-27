@@ -22,6 +22,8 @@ import org.firstinspires.ftc.teamcode.Mech.Led.RGB_Indicator;
 import org.firstinspires.ftc.teamcode.Mech.MainMech.MidTake;
 import org.firstinspires.ftc.teamcode.Mech.MainMech.Shooter;
 import org.firstinspires.ftc.teamcode.Mech.Servos.GateServo;
+import org.firstinspires.ftc.teamcode.Mech.Servos.HoodAim;
+import org.firstinspires.ftc.teamcode.Mech.Servos.HoodServo;
 import org.firstinspires.ftc.teamcode.Mech.Servos.LeftRampServo;
 import org.firstinspires.ftc.teamcode.Mech.Servos.RightRampServo;
 import org.firstinspires.ftc.teamcode.Mech.StoragePosition;
@@ -57,6 +59,8 @@ public class Tele extends LinearOpMode {
     Feeder   feeder = new Feeder();
     MidTake  midTake= new MidTake();
     GateServo gateServo = new GateServo();
+    HoodServo hood = new HoodServo();
+    HoodAim hoodAim = new HoodAim();
     RightRampServo Rightramp  = new RightRampServo();
     LeftRampServo Leftramp   = new LeftRampServo();
     AutoPathTeleOp autoPathTeleOp;
@@ -85,6 +89,7 @@ public class Tele extends LinearOpMode {
 
     //====================================
 
+    double compensation = 0;
     double holdX;
     double holdY;
     Pose holdPos;
@@ -121,6 +126,7 @@ public class Tele extends LinearOpMode {
         shooter.init(hardwareMap);
         midTake.init(hardwareMap);
         gateServo.init(hardwareMap);
+        hood.init(hardwareMap);
 
 
         follower = Constants.create(hardwareMap);
@@ -278,15 +284,22 @@ public class Tele extends LinearOpMode {
 
             // Shooter pela distancia horizontal (odometria) ate a hive; NaN na tabela = segura o ultimo
             double distHive = hive.distanceFromTurretToHive(fx, fy, raw);
+            hoodAim.update(ll, hive, distHive);
+            hood.goToFraction(hoodAim.getHoodFraction());
             double vel = ValuesToShoot.motorPower(distHive);
             if (!Double.isNaN(vel)) InitialshooterVel = vel;
 
-            if (gamepad1.dpad_down && !lastDown) InitialshooterVel -= 20;
-            if (gamepad1.dpad_up && !lastUp) InitialshooterVel += 20;
+            if (gamepad1.dpad_down && !lastDown) compensation -= 20;
+            if (gamepad1.dpad_up && !lastUp) compensation += 20;
 
-            shooter.Activate(RT_ON, InitialshooterVel);
-            midTake.Activate(RT_ON, 2, 15.5, 0, 0, InitialshooterVel + 50);
+            double alvoRpm = Math.max(0, InitialshooterVel + compensation);
+            shooter.Activate(RT_ON, alvoRpm);
+            midTake.followShooter(RT_ON, shooter.getControlPower());
             //midTake.runWithout(RT_ON, 0.8f);
+
+            //just run this shit
+
+            ;
 
             gateServo.ShooterIsWorking(RT_ON && gateTime.milliseconds() > 800);
 
@@ -311,7 +324,16 @@ public class Tele extends LinearOpMode {
             telemetry.addLine("====================================");
             telemetry.addData("Tracking (g2 A)", Track ? tracker.state : "OFF");
             telemetry.addLine("================================================");
-            telemetry.addData("RPM", InitialshooterVel);
+            telemetry.addData("RPM", alvoRpm);
+            telemetry.addData("Shooter diagnostico", "RT_ON=%s | alvo legado=%.1f | TBE=%.1f RPM",
+                    RT_ON, alvoRpm, shooter.getVelocityRpm());
+            telemetry.addData("Potencia comandada", "shooter=%.3f | midTake=%.3f",
+                    shooter.getControlPower(), midTake.getAssistPower());
+            telemetry.addData("MidTake diagnostico", "comando=%.2f | estado=%s",
+                    midTake.getAssistPower(), RT_ON ? "ligado" : "desligado");
+            telemetry.addData("Bateria shooter", "%.2f V | fator PIDF %.3f",
+                    shooter.getBatteryVolts(), shooter.getBatteryFactor());
+            telemetry.addData("Angle", d);
             telemetry.update();
 
 
@@ -331,6 +353,7 @@ public class Tele extends LinearOpMode {
         Leftramp.Position(false);
         Rightramp.Position(false);
         gateServo.ShooterIsWorking(false);
+        hood.stop();
     }
     private void Flower(){
         Rightramp.Position(FLOWER_DOWN);

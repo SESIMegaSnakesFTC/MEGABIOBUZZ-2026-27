@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.TESTES;
 
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.Gamepad;
@@ -14,6 +15,7 @@ import org.firstinspires.ftc.teamcode.Mech.Servos.HoodServo;
 import org.firstinspires.ftc.teamcode.Mech.TurnOn_TurnOff;
 
 
+@Disabled
 @TeleOp(name = "ShooterTuning", group = "Testes")
 public class ShooterTuning extends LinearOpMode {
 
@@ -63,7 +65,6 @@ public class ShooterTuning extends LinearOpMode {
         while (opModeIsActive()) {
             // B do gamepad1 liga/desliga os dois juntos
 
-           double positionTickHood = feeder.getHoodPos();
 
 
            if (gamepad2.dpad_up && !lastUp2) targetHood += 20;
@@ -71,7 +72,7 @@ public class ShooterTuning extends LinearOpMode {
 
            lastUp2 = gamepad2.dpad_up; lastDown2 = gamepad2.dpad_down;
 
-           hood.hoodAjust(0, positionTickHood);
+           hood.goToFraction(0.5);
            B_ON = btn.IsActivate(gamepad1.b, lastB, B_ON);
            lastB = gamepad1.b;
 
@@ -115,7 +116,7 @@ public class ShooterTuning extends LinearOpMode {
            telemetry.addData("D", D);
            telemetry.addData("Target", rpm);
            telemetry.addData("rpm shooter", shooter.getVelocity());
-           telemetry.addData("rpm Midtake", midTake.getVelocity());
+           telemetry.addData("potencia auxiliar Midtake", midTake.getAssistPower());
            telemetry.addLine("====================================");
            telemetry.addData("Mode Tune", OptON ?"PF + rpm" : "Potência");
            telemetry.addData("target tuning", targetHood);

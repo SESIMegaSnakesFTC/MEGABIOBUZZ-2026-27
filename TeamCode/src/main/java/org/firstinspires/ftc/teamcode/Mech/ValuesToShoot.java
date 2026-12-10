@@ -12,15 +12,15 @@ public class ValuesToShoot {
 
     // Chave: distancia HORIZONTAL do eixo da turret ate a hive, pela odometria (polegadas).
     //        Consultar com hive.distanceFromTurretToHive(x, y, headingDeg).
-    // Valor: {posicao do hood (ticks), velocidade do shooter}
+    // Valor: {posicao do servo do hood (0..1), velocidade do shooter}
     public static final TreeMap<Double, double[]> ValoresShooting = new TreeMap<>();
 
     static {
         // ponto(x, y, headingDeg, hood, shooter): pose medida na quadra (lado vermelho).
-        // Hood = Double.NaN enquanto nao for usado.
-        ponto(62, 8, 90, Double.NaN, 1295);   // RED_DOWN
-        ponto(8, 8, 90, Double.NaN, 1440);
-        ponto(136, 8, 90, Double.NaN, 1440);
+        // Hood = Double.NaN enquanto nao for medido.
+        ponto(62, 8, 90, Double.NaN, 1270);   // RED_DOWN
+        ponto(8, 8, 90, Double.NaN, 1370);
+        ponto(136, 8, 90, Double.NaN, 1470);
     }
 
     /** Ponto medido na quadra: a distancia sai da mesma conta usada na partida. */

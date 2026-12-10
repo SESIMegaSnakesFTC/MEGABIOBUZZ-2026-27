@@ -306,12 +306,12 @@ public class BLUEFlower extends OpMode {
         if (!Double.isNaN(newMotor)) motorPotence = newMotor;
         if (!Double.isNaN(newHood))  targetHood = newHood;
 
-        hood.hold(feeder.getHoodPos()); // hood travado na posicao inicial
+        hood.goToFraction(targetHood);
 
         // Shooter | MidTake | Gate | Feeder
         if (!Shooting) timer.reset();   // timer conta desde que o shooter ligou
         shooter.Activate(Shooting, motorPotence);
-        midTake.spin(false, Shooting);
+        midTake.followShooter(Shooting, shooter.getControlPower());
         gate.ShooterIsWorking(gateOpen());
         Rightramp.Position(OpenRamp);
         Leftramp.Position(OpenRamp);

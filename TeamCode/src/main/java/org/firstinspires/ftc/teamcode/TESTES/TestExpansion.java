@@ -1,11 +1,14 @@
 package org.firstinspires.ftc.teamcode.TESTES;
 
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 
 import org.firstinspires.ftc.teamcode.Mech.TurnOn_TurnOff;
 
+
+@Disabled
 @TeleOp(name = "TESTE EXPANSION HUB")
 public class TestExpansion extends LinearOpMode {
 

@@ -177,9 +177,9 @@ OpMode de referência: [`Testes/TestFieldAutoPath.java`](TeamCode/src/main/java/
 - `Activate(true, v)` liga o shooter na velocidade `v` e `Activate(false, v)` zera a velocidade.
 - O `VoltageSensor` pode ser passado no construtor; se não for, o `init` busca um sozinho.
 
-**Tuning:** [`Testes/TunningShooters.java`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/Testes/TunningShooters.java) (`Shooter PIDF Tuning`) ajusta ao vivo o P e o F do **shooter** (gamepad1) e do **midTake** (gamepad2) pelo D-pad, com a mesma velocidade-alvo para os dois (A/Y mudam ±20). Usa os métodos `Tune(...)` das classes.
+**Tuning:** [`TESTES/Tuning.java`](TeamCode/src/main/java/org/firstinspires/ftc/teamcode/TESTES/Tuning.java) compara P/F do shooter e potência auxiliar do midTake com o conjunto acoplado. Mede a velocidade pelo Through Bore e registra pontos da arena e do hood.
 
-O `MidTake` também é controlado por velocidade (PIDF do Hub), não mais por potência fixa.
+O shooter usa o encoder Through Bore externo para controle de velocidade. Como shooter e midTake compartilham a corrente, o TBE mede a rotação do conjunto; o midTake atua como motor auxiliar por potência, sem PIDF local (não tem encoder conectado).
 
 ---
 
@@ -337,9 +337,9 @@ Os autônomos usam **Pedro Pathing**, uma biblioteca de seguimento de trajetóri
 
 | Classe | Hardware (`hardwareMap`) | Tipo | Comportamento |
 | :--- | :--- | :--- | :--- |
-| `Feeder` | `"feeder"` | `DcMotorEx` | `activate(LB, RB)`: +0.8 / −0.8 / 0. A porta de encoder dele lê o encoder externo do hood (`getHoodPos()`). |
-| `MidTake` | `"midTake"` | `DcMotorEx` | `spin(btn1, btn2)`: velocidade fixa (PIDF do Hub) enquanto um dos botões estiver pressionado |
-| `HoodServo` | `"hoodServo"` | `CRServo` | PID na posição do encoder externo do hood (zona morta de 15 ticks). Para se o alvo for `NaN`. |
+| `Feeder` | `"feeder"` | `DcMotorEx` | `activate(LB, RB)`: +0.8 / −0.8 / 0. |
+| `MidTake` | `"midTake"` | `DcMotorEx` | Motor auxiliar por potência, ligado mecanicamente ao shooter; RPM vem do TBE no shooter. |
+| `HoodServo` | `"hoodServo"` | `Servo` | Servo posicional; recebe alvo normalizado de 0 a 1. `NaN` mantém a última posição. |
 | `GateServo` | `"gateServo"` | `Servo` | Abre o portão do feeder depois que o shooter foi ligado (TeleOps da `main`: timer fixo de 1,5 s) |
 | `FlowerServo` | `"FlowerServo"` | `CRServo` | `Spin(Ap1)`: 0.5 enquanto o botão estiver pressionado |
 | `RampServo` | `"rightRampServo"` | `Servo` | `Position(on)`: aberto 0.83 / fechado 0.4 |
@@ -352,8 +352,8 @@ Os autônomos usam **Pedro Pathing**, uma biblioteca de seguimento de trajetóri
 
 1. `LimeLight.getDistance()` calcula a distância (pol) pelo ângulo vertical da tag (`ty`) somado à inclinação da câmera. O seno vem da tabela `SENO` (45°–70°) com interpolação linear.
 2. `ValuesToShoot` devolve, para essa distância, o alvo do hood e a velocidade do shooter (tabela montada a partir de testes).
-3. `HoodServo` compara o alvo com a posição real do encoder externo (`Feeder.getHoodPos()`) e um PID leva o servo até lá: zona morta de 15 ticks, integral limitada (anti-windup) e potência limitada a ±1.
-4. Se a tabela não tiver valor para a distância (`NaN`), o servo para; os TeleOps da `main` seguram o último alvo válido.
+3. `HoodServo` envia ao servo posicional a posição normalizada indicada na tabela.
+4. Se a tabela não tiver valor para a distância (`NaN`), o servo mantém a última posição comandada.
 
 #### Sensor de cor: contador de bolas
 
@@ -540,8 +540,6 @@ Todo o código da Mega Snakes deve seguir as convenções de nomenclatura Java e
 
 Estes pontos foram encontrados na leitura do código e **ainda não foram corrigidos**:
 
-- `Mech/Feeder.java`: `getHoodPos()` depende do encoder do hood ligado na porta do feeder (`TODO` no código).
-- `Mech/Servos/HoodServo.java`: `MaxServoTICKS` ainda não foi medido (`TODO`).
 - `Mech/ValuesToShoot.java`: a maioria das entradas ainda é `NaN` (não medida).
 - `Autonomo/pedro/AutoPath.java`: o retângulo proibido do meio é um chute.
 - Tracking azul: IDs preenchidos, mas sem field map azul e sem teste em campo.

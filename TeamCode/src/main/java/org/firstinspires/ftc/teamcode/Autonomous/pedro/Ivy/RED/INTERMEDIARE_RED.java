@@ -186,7 +186,6 @@ public class INTERMEDIARE_RED extends OpMode {
                         autoPathAuto.goTo(HiveTracking.StartPose.RED_GARDEN, 3, AutoPathAuto.Heading.FIXO),
                         waitMs(1900),
                         instant(() -> Feeding = false),
-                        instant(this::CloseArmFlower),
 
 
                         autoPathAuto.velocidade(0.8),
@@ -203,17 +202,19 @@ public class INTERMEDIARE_RED extends OpMode {
                                 sequential(
                                 ),
                                 sequential(
-                                        atirar(3000)
+                                        atirar(3000),
+                                        parallel(
+                                                //PASSO 1
+                                                autoPathAuto.goTo(HiveTracking.StartPose.RED_MIDFflower, 5, AutoPathAuto.Heading.GIRA_NO_TRAJETO),
+                                                sequential(
+                                                        waitMs(300),
+                                                        instant(this::OpenArmFlower)
+                                                )
+                                        ),
+                                        waitMs(500)
                                 )
                         ),
-                        parallel(
-                                //PASSO 1
-                                autoPathAuto.goTo(HiveTracking.StartPose.RED_MIDFflower, 5, AutoPathAuto.Heading.GIRA_NO_TRAJETO),
-                                sequential(
-                                        waitMs(1200),
-                                        instant(this::OpenArmFlower)
-                                )
-                        ),
+
                         autoPathAuto.velocidade(0.4),
                         autoPathAuto.goTo(HiveTracking.StartPose.RED_MIDGflowerAUTO, 5, AutoPathAuto.Heading.FIXO),
                         instant(() -> Feeding = true),
@@ -436,12 +437,12 @@ public class INTERMEDIARE_RED extends OpMode {
 
 
 
-        hood.hold(feeder.getHoodPos()); // hood travado na posicao inicial
+        hood.goToFraction(targetHood);
 
         // Shooter | MidTake | Gate | Feeder
         if (!Shooting) timer.reset();   // timer conta desde que o shooter ligou
         shooter.Activate(Shooting, motorPotence);
-        midTake.spin(false, Shooting);
+        midTake.followShooter(Shooting, shooter.getControlPower());
         gate.ShooterIsWorking(gateOpen());
 
         feeder.activate(Intake, Feeding);   // tiro: só com o gate aberto; Intake = RB

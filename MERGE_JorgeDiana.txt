@@ -1,0 +1,52 @@
+MERGE JorgeDiana -> Regional (10/12). Nao commitei. Build OK.
+
+PEGUEI (sem comentario deles):
+
+SHOOTING
+1. BatteryComp novo (Mech/MainMech). Fator 13.25/V, limite 0.85..1.35, le a cada 100 ms.
+2. Shooter: P, D, F multiplicados pelo fator (antes so F). Le bateria mesmo desligado.
+3. MidTake: mesma compensacao. spin() agora chama Activate.
+4. ValuesToShoot.motorPower: fora da tabela extrapola pela reta media (800..2000), antes travava na ponta.
+5. Tele: midTake mesma velocidade do shooter (antes +50), P 2 -> 30.
+6. Tele: trim do shooter separado (-50 inicial, dpad cima/baixo g1 +-20). Antes a tabela apagava o ajuste. Bug lastDown/lastUp nunca atualizado: corrigido.
+7. Tele: feeder so empurra bola quando shooter recuperou (perto do alvo / parou de subir 150 ms / 500 ms max).
+
+HOOD
+8. HoodServo.hoodAjust (encoder): D pela velocidade medida, KS 0.15 que aprende sozinho ate 0.5, histerese 8/15 ticks, rampa de potencia, MAX_POWER 0.8, flag REVERSED.
+9. HoodServo.goToFraction (SEM encoder): homing descendo 1.2 s, depois estima pos por potencia x tempo. FULL_TRAVEL_SEC = 1.5 (MEDIR).
+10. HoodAim novo (enxuto): distancia pela pose 3D da tag (mediana), filtro de pulo, sem tag usa pods. Hood: 24 in -> 0.1, 130 in -> 0.9 linear. Shooter vel com rampa 500/s.
+11. Tele usa hood sem encoder (como eles testaram). Hood.stop() no fim.
+12. Autos: hoodAjust(targetHood) em vez de hold quando tabela tem valor.
+
+TURRET
+13. kP 0.0179 -> 0.028, kD 0.00061 -> 0.0009, deadband 1.0 -> 0.5.
+14. Mira direta (directAim): centraliza meio das 2 tags centrais (35/36) na camera, qualquer tag serve. directAlpha 0.7. aimTrimDeg pra ajuste fino.
+15. Busca: sem tag 400 ms -> fica reta 0.6 s -> varre ate +-35 graus.
+16. Destrava: forcando sem andar 350 ms -> vai pelo outro lado (+-360).
+17. Historico de angulo/pose interpolado + horario real da leitura do encoder.
+18. onPoseCorrected nao zera mais o bias; limpa historico e ignora fotos 250 ms.
+19. Trocar de hive nao zera mais o bias.
+20. Correcao de pose: automatica depois de 7 s vendo tag (antes era segurar X). positionGain 0.7 -> 0.8.
+21. Turret liga tracking sozinha no start.
+22. HiveTracking: tags 30-33 e 42-45 y 83.7 -> 78.9 (bate com fmap). getMiddlePoint/tagPointOrHive.
+23. Limelight/hives_todas.fmap (todas as hives). Subir na Limelight se ainda nao estiver.
+
+OUTROS (valores deles nos autos)
+24. RED_MIDGflowerAUTO x 10 -> 7.
+25. SOLO_RED atirar 5000 -> 3000. INTERMEDIARE_RED atirar 3000 -> 4500, tirou CloseArmFlower. INTERMEDIATE_BLUE OpenArmFlower antes do garden, wait 1000 -> 1900.
+
+NAO PEGUEI (codigo morto ou so diagnostico):
+- Kalman/filtro de pulo do bias, correcao por inclinacao da camera, onlyMiddleTags, leadSec: desligados com directAim = true.
+- CameraAutoCal: criado no Tele mas nunca chamado.
+- HoodAim parte de angulo/ticks/LL-TAG: Tele nao usava.
+- VisionPoseCorrector.visionDistanceToHive: ninguem chamava.
+- Altura das tags (z): so usada pelo codigo morto acima.
+- HoodTeste (TESTES) e diagnosticos do hood (getStatus, setRawPower).
+- Telemetria gigante: deixei so o essencial.
+
+ATENCAO
+- Tele = hood SEM encoder; autos = hood COM encoder. Se o encoder do hood ta ruim, auto pode brigar. Conferir.
+- FULL_TRAVEL_SEC e hoodPosPerto/Longe sao chute deles. Medir.
+- directAim = false volta pro seu bias antigo (por tag), nao pro Kalman deles.
+
+Ideia de commit: "Merge JorgeDiana: turret mira direta + busca, hood sem encoder, shooter com bateria"
