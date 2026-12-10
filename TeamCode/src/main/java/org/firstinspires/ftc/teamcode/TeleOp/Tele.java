@@ -328,9 +328,10 @@ public class Tele extends LinearOpMode {
             telemetry.addLine("====================================");
             telemetry.addData("Tracking (g2 A)", Track ? tracker.state : "OFF");
             telemetry.addLine("================================================");
-            telemetry.addData("RPM", alvoRpm);
-            telemetry.addData("Shooter diagnostico", "RT_ON=%s | alvo legado=%.1f | TBE=%.1f RPM",
-                    RT_ON, alvoRpm, shooter.getVelocityRpm());
+            telemetry.addData("Shooter alvo", "%.0f ticks/s (%.0f RPM) | ajuste dpad %+.0f",
+                    alvoRpm, Shooter.ticksToRpm(alvoRpm), compensation);
+            telemetry.addData("Shooter medido", "%.0f ticks/s (%.0f RPM) | %s",
+                    shooter.getVelocity(), shooter.getVelocityRpm(), RT_ON ? "LIGADO" : "desligado");
             telemetry.addData("Potencia comandada", "shooter=%.3f | midTake=%.3f",
                     shooter.getControlPower(), midTake.getAssistPower());
             telemetry.addData("MidTake diagnostico", "comando=%.2f | estado=%s",

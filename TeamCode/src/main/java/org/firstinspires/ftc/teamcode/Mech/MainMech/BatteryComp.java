@@ -7,10 +7,10 @@ import com.qualcomm.robotcore.hardware.VoltageSensor;
 public class BatteryComp {
 
     public static double NOMINAL_V = 13.25;
-    public static double MIN_FACTOR = 0.97, MAX_FACTOR = 1.03;
+    public static double MIN_FACTOR = 0.85, MAX_FACTOR = 1.20;
     public static double ALPHA = 0.1;
-    /** Aumenta a correção relativa sem elevar o fator na tensão nominal. */
-    public static double COMPENSATION_GAIN = 0.25;
+    /** 1 = igual ao Shooter antigo (F x 13.25 / tensao). */
+    public static double COMPENSATION_GAIN = 1.0;
 
     private VoltageSensor sensor;
     private double volts = Double.NaN;
