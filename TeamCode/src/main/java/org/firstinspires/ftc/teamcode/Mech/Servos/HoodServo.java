@@ -6,6 +6,9 @@ import com.qualcomm.robotcore.hardware.Servo;
 /** Hood por servo posicional; alvo e posicao ficam entre 0 e 1. */
 public class HoodServo {
 
+    /** Posicao "baixo" do hood: 0 = maximo para baixo (o HoodAim abre de 0.07 ate 0.87). */
+    public static double DOWN_POSITION = 0.0;
+
     private Servo hoodServo;
     private double lastPosition = Double.NaN;
 
@@ -26,6 +29,11 @@ public class HoodServo {
     /** Compatibilidade com os nomes usados na tabela de tiro. */
     public void hoodAjust(double position) {
         goToFraction(position);
+    }
+
+    /** Manda o hood para baixo e segura la. */
+    public void forceDown() {
+        goToFraction(DOWN_POSITION);
     }
 
     public double getPosition() {

@@ -285,7 +285,9 @@ public class Tele extends LinearOpMode {
             // Shooter pela distancia horizontal (odometria) ate a hive; NaN na tabela = segura o ultimo
             double distHive = hive.distanceFromTurretToHive(fx, fy, raw);
             hoodAim.update(ll, hive, distHive);
-            hood.goToFraction(hoodAim.getHoodFraction());
+            // Shooter ligado: hood forca para baixo; desligado: segue a mira pela distancia
+            if (RT_ON) hood.forceDown();
+            else hood.goToFraction(hoodAim.getHoodFraction());
             double vel = ValuesToShoot.motorPower(distHive);
             if (!Double.isNaN(vel)) InitialshooterVel = vel;
 
@@ -333,6 +335,7 @@ public class Tele extends LinearOpMode {
                     midTake.getAssistPower(), RT_ON ? "ligado" : "desligado");
             telemetry.addData("Bateria shooter", "%.2f V | fator PIDF %.3f",
                     shooter.getBatteryVolts(), shooter.getBatteryFactor());
+            telemetry.addData("Hood", "%.3f (%s)", hood.getPosition(), RT_ON ? "FORCADO BAIXO" : "mira");
             telemetry.addData("Angle", d);
             telemetry.update();
 

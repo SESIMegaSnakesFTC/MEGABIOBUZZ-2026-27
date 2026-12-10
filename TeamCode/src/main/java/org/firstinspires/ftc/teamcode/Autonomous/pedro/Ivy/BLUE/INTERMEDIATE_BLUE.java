@@ -434,7 +434,9 @@ public class INTERMEDIATE_BLUE extends OpMode {
 
 
 
-        hood.goToFraction(targetHood);
+        // Shooter ligado: hood forca para baixo (0 = maximo para baixo); desligado: tabela
+        if (Shooting) hood.forceDown();
+        else hood.goToFraction(targetHood);
 
         // Shooter | MidTake | Gate | Feeder
         if (!Shooting) timer.reset();   // timer conta desde que o shooter ligou

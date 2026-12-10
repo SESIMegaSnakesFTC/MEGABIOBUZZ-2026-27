@@ -306,7 +306,9 @@ public class REDFlower extends OpMode {
         if (!Double.isNaN(newMotor)) motorPotence = newMotor;
         if (!Double.isNaN(newHood))  targetHood = newHood;
 
-        hood.goToFraction(targetHood);
+        // Shooter ligado: hood forca para baixo (0 = maximo para baixo); desligado: tabela
+        if (Shooting) hood.forceDown();
+        else hood.goToFraction(targetHood);
 
         // Shooter | MidTake | Gate | Feeder
         if (!Shooting) timer.reset();   // timer conta desde que o shooter ligou
