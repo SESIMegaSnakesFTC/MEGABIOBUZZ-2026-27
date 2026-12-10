@@ -183,9 +183,35 @@ public class TurretTracking {
             double somaBias = 0, somaPeso = 0;
             double ref = Double.NaN;
             int n = 0;
+            double somaTx = 0;
+            int nTx = 0;
+            double[] meio = hive.getMiddlePoint();
             for (LLResultTypes.FiducialResult f : r.getFiducialResults()) {
                 int id = f.getFiducialId();
                 if (!hive.isTrackedTag(id)) continue;
+                if (TurretConfig.directAim) {
+                    // MIRA DIRETA com QUALQUER tag da hive (34..37): onde o MEIO de 35/36 esta na
+                    // imagem = tx da tag - (distancia em graus entre a tag e o meio). Assim segue
+                    // a tag mesmo vendo so uma, ou so as das pontas.
+                    double txD = TurretConfig.txNoCrosshair
+                            ? f.getTargetXDegreesNoCrosshair() : f.getTargetXDegrees();
+                    double tyD = TurretConfig.txNoCrosshair
+                            ? f.getTargetYDegreesNoCrosshair() : f.getTargetYDegrees();
+                    double azD = TurretConfig.pitchCorrectionOn() ? levelAzimuthDeg(txD, tyD) : txD;
+                    double sep = expectedTxDeg(hive, id, px, py, ph, turretNaFoto)
+                            - expectedTxToPoint(meio, px, py, ph, turretNaFoto);
+                    somaTx += TurretConfig.txSign * azD - normalize180(sep);
+                    nTx++;
+                    lastTagId = id;
+                    lastTx = txD;
+                    n++;
+                    if (n == 1) ref = 0;
+                    somaPeso += 1;
+                    continue;
+                }
+                // mira no MEIO das 2 tags centrais (35/36 na hive vermelha de baixo); as das pontas
+                // (34/37) puxavam a mira torta
+                if (TurretConfig.onlyMiddleTags && !HiveTracking.isMiddleTag(id)) continue;
 
                 // NoCrosshair: angulo pelo centro otico, sem o offset do crosshair da Limelight
                 // (a conta ja e geometrica; um crosshair deslocado deixava a mira torta)
@@ -207,8 +233,11 @@ public class TurretTracking {
 
                 lastTagId = id;
                 lastTx = tx;
+                somaTx += TurretConfig.txSign * az;
+                nTx++;
             }
 
+            camCenterErrDeg = nTx > 0 ? somaTx / nTx : Double.NaN;
             if (n > 0) {
                 lastTs = r.getTimestamp();
                 tagsUsadas = n;
@@ -216,7 +245,21 @@ public class TurretTracking {
                 // Bias = quanto a odometria esta errada em relacao a visao.
                 // Ele continua valendo quando a tag some, entao a odometria fica "recalibrada".
                 lastMeasBias = normalize180(ref + somaBias / somaPeso);
-                if (acceptBias(lastMeasBias, n, somaPeso, now)) {
+                if (TurretConfig.directAim && nTx >= 1) {
+                    // MIRA DIRETA: 35 e 36 na imagem -> centraliza o MEIO delas na camera.
+                    // A camera esta na turret: meio no centro da imagem = turret apontada pro meio.
+                    // Nao depende de pose, mapa nem paralaxe. Guardado como bias em cima da
+                    // odometria, entao acompanha o robo andando e vale quando a tag some.
+                    double alvoFoto = turretNaFoto + somaTx / nTx;
+                    double meas = normalize180(alvoFoto - hive.turretAngleDeg(px, py, ph));
+                    odoBias = hasBias
+                            ? normalize180(odoBias + TurretConfig.directAlpha * normalize180(meas - odoBias))
+                            : meas;
+                    hasBias = true;
+                    good = true;
+                    seen++;
+                    lastValidMs = now;
+                } else if (acceptBias(lastMeasBias, n, somaPeso, now)) {
                     good = true;
                     seen++;
                     lastValidMs = now;
@@ -238,7 +281,9 @@ public class TurretTracking {
 
         // leadSec: mira um pouco a frente na direcao do giro (compensa o atraso do loop + motor)
         target = odoAngleDeg + targetVelocity * TurretConfig.leadSec
-                + odoBias + hive.extraAimDeg(x, y, headingDeg);
+                + odoBias + TurretConfig.aimTrimDeg
+                + (TurretConfig.directAim ? 0 : hive.extraAimDeg(x, y, headingDeg))
+                + searchOffset(now);
         turret.setTarget(target);
     }
 
@@ -262,7 +307,12 @@ public class TurretTracking {
      */
     private static double expectedTxDeg(HiveTracking hive, int id,
                                         double x, double y, double headingDeg, double turretDeg) {
-        double[] p = hive.tagPointOrHive(id);
+        return expectedTxToPoint(hive.tagPointOrHive(id), x, y, headingDeg, turretDeg);
+    }
+
+    /** Angulo em que um ponto do campo aparece na camera (tx esperado). */
+    private static double expectedTxToPoint(double[] p,
+                                            double x, double y, double headingDeg, double turretDeg) {
         double[] axis = HiveTracking.turretAxis(x, y, headingDeg);
         double cam = Math.toRadians(headingDeg + turretDeg);
         double fwd = TurretConfig.PoseCorrection.camFwdIn;
@@ -360,9 +410,43 @@ public class TurretTracking {
      * O bias foi medido em cima da pose ANTIGA; manter aplicaria a correcao duas vezes.
      * A proxima medida da visao reconstroi o bias direto (hasBias = false).
      */
+    // ---------- BUSCA: perdeu a tag -> volta reto para a hive e, se nao achar, varre ----------
+    private boolean buscando = false;
+    private long buscaInicioMs = 0;
+
+    /** true se a turret esta varrendo procurando as tags. */
+    public boolean isBuscando() { return buscando; }
+
+    /**
+     * Sem tag por searchDelayMs: primeiro fica RETA na hive (odometria + ultima correcao).
+     * Ainda sem tag: varre para os dois lados em volta da hive, abrindo aos poucos, ate achar.
+     * Achou: o offset volta a 0 e a mira direta centraliza 35/36.
+     */
+    private double searchOffset(long now) {
+        // perdido = nenhuma tag da hive na imagem (nao depende do filtro aceitar o frame)
+        boolean perdido = now - lastTagMs > TurretConfig.searchDelayMs;
+        if (!TurretConfig.searchOn || !perdido) { buscando = false; return 0; }
+        if (!buscando) { buscando = true; buscaInicioMs = now; }
+        double t = (now - buscaInicioMs) / 1000.0 - TurretConfig.searchHoldSec;   // fica reto antes
+        if (t <= 0) return 0;
+        double periodo = TurretConfig.searchPeriodSec;
+        // amplitude cresce a cada volta: 1a volta perto, depois mais aberto (ate searchAmpDeg)
+        int volta = (int) (t / periodo);
+        double amp = Math.min(TurretConfig.searchAmpDeg, TurretConfig.searchAmpDeg * (volta + 1) / 3.0);
+        // onda triangular: 0 -> +amp -> 0 -> -amp -> 0 (comeca e termina no centro, sem tranco)
+        double f = (t % periodo) / periodo;
+        double tri = f < 0.25 ? 4 * f : f < 0.75 ? 2 - 4 * f : 4 * f - 4;
+        return amp * tri;
+    }
+
+    private double camCenterErrDeg = Double.NaN;
+    /** Quanto o MEIO das tags centrais (35/36) esta fora do centro da camera (graus). ~0 = mira certa. */
+    public double getCamCenterErrDeg() { return camCenterErrDeg; }
+
     public void onPoseCorrected() {
-        odoBias = 0;
-        hasBias = false;
+        // NAO zera mais o bias: a correcao de pose nao mexe no heading, entao o erro de angulo que
+        // a camera ja tinha achado continua valendo. Zerar fazia a turret voltar TORTA a cada
+        // correcao (a cada 7 s) e ir reacertando devagar. O resto a camera ajusta nos proximos frames.
         jumpCount = 0;
         lastOdoAngle = Double.NaN;   // o salto da pose nao vira pico no targetVelocity
         // O historico tinha as poses ANTIGAS: comparar as proximas fotos com elas media o erro

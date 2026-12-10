@@ -105,6 +105,15 @@ public class HoodAim {
      * @return alvo do hood em ticks (suavizado), ou NaN se a Limelight ainda nao viu a hive
      */
     public double update(LLResult r, HiveTracking hive, double headingDeg, double turretDeg, double hoodPos) {
+        return update(r, hive, headingDeg, turretDeg, Double.NaN, hoodPos);
+    }
+
+    /**
+     * Igual ao de cima, mas SEM TAG na imagem usa a distancia dos PODS (odoDistIn).
+     * Com tag: distancia pela TAG (Limelight) -> velocidade do shooter e hood seguem a tag.
+     */
+    public double update(LLResult r, HiveTracking hive, double headingDeg, double turretDeg,
+                         double odoDistIn, double hoodPos) {
         long ns = System.nanoTime();
         double dt = lastNs == 0 ? 0 : Math.min((ns - lastNs) / 1e9, 0.1);
         lastNs = ns;
@@ -135,7 +144,16 @@ public class HoodAim {
             }
         }
         usingLimelight = now - lastSeenMs < 300;
-        if (!usingLimelight) fonte = Double.isNaN(distFiltered) ? "SEM TAG (nunca viu)" : "SEM TAG (segurando)";
+        if (!usingLimelight) {
+            if (!Double.isNaN(odoDistIn)) {
+                // sem tag: pods, entrando suave (sem degrau na velocidade quando a tag some)
+                distFiltered = Double.isNaN(distFiltered) ? odoDistIn
+                        : distFiltered + distAlpha * (odoDistIn - distFiltered);
+                fonte = "PODS (sem tag)";
+            } else {
+                fonte = Double.isNaN(distFiltered) ? "SEM TAG (nunca viu)" : "SEM TAG (segurando)";
+            }
+        }
         return saidas(dt, hoodPos);
     }
 

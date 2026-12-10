@@ -316,7 +316,8 @@ public class Tele extends LinearOpMode {
             double distHive = hive.distanceFromTurretToHive(fx, fy, raw);
             // Distancia para HOOD + SHOOTER pela pose dos PODS (que a Limelight mantem certa).
             double hoodPos = feeder.getHoodPos();
-            double hoodAlvo = hoodAim.updateOdo(distHive, hoodPos);   // distancia pelos PODS
+            // distancia pela TAG (Limelight) -> velocidade do shooter e hood; sem tag, pelos pods
+            double hoodAlvo = hoodAim.update(ll, hive, raw, turret.angleDeg, distHive, hoodPos);
             // SEM ENCODER: hood pela posicao estimada do proprio servo (tempo de giro).
             // Mais longe -> levanta; mais perto -> abaixa.
             double hoodFrac = hoodAim.getHoodFraction();
@@ -388,12 +389,14 @@ public class Tele extends LinearOpMode {
             // ---- Telemetria: so o essencial ----
             telemetry.addData("Turret", "%s  %.0f/%.0f graus%s",
                     Track ? tracker.state : "MANUAL (g2 A)", turret.getTarget(), turret.angleDeg,
-                    turret.isUnwinding() ? "  DANDO A VOLTA" : "");
+                    turret.isUnwinding() ? "  DANDO A VOLTA" : tracker.isBuscando() ? "  PROCURANDO TAG" : "");
+            telemetry.addData("Erro camera (35/36)", "%.1f graus  (tem que ir para ~0)",
+                    tracker.getCamCenterErrDeg());
             telemetry.addData("Shooter", "%.0f/%.0f  %s  (ajuste %+.0f)",
                     InitialshooterVel + shooterTrim, velReal, shooterPronto ? "PRONTO" : "...", shooterTrim);
             telemetry.addData("Hood", "%s  alvo %.0f%%  agora %.0f%%  pot %.2f",
                     hood.getOpenLoopStatus(), hoodFrac * 100, hood.getEstimatedFraction() * 100, hood.getPower());
-            telemetry.addData("Distancia", "%.0f in (pods)", hoodAim.getDistance());
+            telemetry.addData("Distancia", "%.0f in (%s)", hoodAim.getDistance(), hoodAim.getFonte());
             telemetry.addData("Bateria", "%.1f V", shooter.getBatteryVolts());
             telemetry.addData("Mira", tracker.getVisionStatus());
             telemetry.update();

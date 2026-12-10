@@ -107,7 +107,7 @@ public class HiveTracking {
 
     // ---------- Hives (X, Y) = PONTO DE MIRA (nao a posicao das tags) ----------
     // Confirmado: a boca fica ~3 in a frente do painel das tags (por isso Y difere do TAG_POS).
-    private static final double RED_DOWN_X = 58.0, RED_DOWN_Y = 56.5;
+    private static final double RED_DOWN_X = 58.0, RED_DOWN_Y = 56.5;   // x = meio das tags 35 (55.4) e 36 (60.6)
     private static final double RED_UP_X = 58.0, RED_UP_Y = 82.0;
     private static final double BLUE_DOWN_X = 84.0, BLUE_DOWN_Y = 59.0;
     private static final double BLUE_UP_X = 84.0, BLUE_UP_Y = 84.0;
@@ -315,6 +315,23 @@ public class HiveTracking {
     public int[] getTagIds() {
         if (alliance == Alliance.RED) return sideUp ? RED_UP_TAGS : RED_DOWN_TAGS;
         return sideUp ? BLUE_UP_TAGS : BLUE_DOWN_TAGS;
+    }
+
+    /** Tags do MEIO de cada hive (31/32, 35/36, 39/40, 43/44): a turret mira entre elas. */
+    public static boolean isMiddleTag(int id) {
+        for (int[] t : new int[][]{RED_UP_TAGS, RED_DOWN_TAGS, BLUE_DOWN_TAGS, BLUE_UP_TAGS})
+            if (id == t[1] || id == t[2]) return true;
+        return false;
+    }
+
+    /** Ponto do MEIO das 2 tags centrais da hive rastreada (ex.: entre 35 e 36). */
+    public double[] getMiddlePoint() {
+        int[] t = getTagIds();
+        if (t.length >= 3 && hasTagPosition(t[1]) && hasTagPosition(t[2])) {
+            double[] a = TAG_POS.get(t[1]), b = TAG_POS.get(t[2]);
+            return new double[]{(a[0] + b[0]) / 2, (a[1] + b[1]) / 2};
+        }
+        return new double[]{getHiveX(), getHiveY()};
     }
 
     public boolean isTrackedTag(int id) {

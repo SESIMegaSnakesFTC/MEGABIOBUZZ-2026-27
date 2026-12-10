@@ -8,8 +8,8 @@ public class TurretConfig {
     public static double gearRatio = 44.0 / 12.0;  // reducao 4 e 5
 
     // >>> Variaveis de Ajuste <<<
-    public static double kP = 0.0179;     // subir ate oscilar e voltar ~20%
-    public static double kD = 0.00061;   // amortece o erro de velocidade (alvo - turret)
+    public static double kP = 0.028;     // era 0.0179. Se oscilar (vai e volta), descer para 0.024
+    public static double kD = 0.0009;    // era 0.00061; subiu junto com o kP para nao oscilar
     public static double kS = 0.0118;     // medir com a TurretTunning (potencia minima que move)
     public static double kV = 0.0014;   // ~ 1 / velocidade maxima da turret (graus/s)
 
@@ -36,6 +36,22 @@ public class TurretConfig {
     public static long visionSeeMs = 7000;
     /** false = a Limelight NAO mexe direto na mira da turret: so corrige a pose dos pods,
      *  e turret, hood e shooter seguem a pose. true = volta a corrigir a mira pela camera. */
+    /** true = ajuste fino da mira so pelas 2 tags do MEIO (35/36...), mira entre elas. */
+    public static boolean onlyMiddleTags = true;
+    /** MIRA DIRETA: vendo 35 e 36, centraliza o meio delas na camera (sem conta de pose). */
+    public static boolean directAim = true;
+    /** Rapidez da mira direta por frame (0..1). Maior = acerta mais rapido; menor = mais liso. */
+    public static double directAlpha = 0.7;
+    /** Graus somados na mira (+ = gira para um lado). Use se a bola sair sempre pro mesmo lado. */
+    public static double aimTrimDeg = 0;
+    // ---- BUSCA quando perde as tags ----
+    public static boolean searchOn = true;
+    /** Sem tag por esse tempo (ms) -> entra em busca. */
+    public static long searchDelayMs = 400;
+    /** Primeiro fica RETO na hive por esse tempo (s) antes de varrer. */
+    public static double searchHoldSec = 0.6;
+    /** Quanto varre para cada lado no maximo (graus) e tempo de uma varrida ida+volta (s). */
+    public static double searchAmpDeg = 35, searchPeriodSec = 1.6;
     public static boolean turretVisionBias = true;   // camera faz o ajuste fino da mira sempre que ve as tags
     /** Tag sumiu por mais que isso (ms): o contador dos 7 s recomeca. */
     public static long visionLostMs = 300;
