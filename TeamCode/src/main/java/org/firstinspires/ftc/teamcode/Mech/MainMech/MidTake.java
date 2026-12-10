@@ -10,6 +10,10 @@ public class MidTake {
     private DcMotorEx midtake;
     private double lastTuneP = -1, lastTuneI = -1, lastTuneD = -1, lastTuneF = -1;
 
+    /** Compensacao de bateria: P, I, D e F multiplicados pelo fator da BatteryComp. */
+    private final BatteryComp bat = new BatteryComp(null);
+    private double lastK = -1;
+
     public void init(HardwareMap hardwareMap){
 
         midtake = hardwareMap.get(DcMotorEx.class, "midTake");
@@ -17,34 +21,37 @@ public class MidTake {
         midtake.setZeroPowerBehavior(DcMotorEx.ZeroPowerBehavior.FLOAT);
         midtake.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
         midtake.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        bat.init(hardwareMap);
+        bat.update();
 
     }
 
     public void spin(boolean RBp1, boolean Yp2){
-
-        if (RBp1 || Yp2){
-            midtake.setVelocityPIDFCoefficients(60, 0,0, 16.67);
-            midtake.setVelocity(1578);
-        }
-        else{
-            midtake.setVelocity(0);
-        }
+        Activate(RBp1 || Yp2, 60, 16.67, 0, 0, 1578);
     }
+
+    /** Liga com PIDF compensado pela bateria. So manda coeficientes novos quando mudam (> 1%). */
     public void Activate(boolean ON, double P, double F, double I, double D, double rpm){
 
+        bat.update();
         if (ON){
-            if (P != lastTuneP || I != lastTuneI || D != lastTuneD || F != lastTuneF) {
-                midtake.setVelocityPIDFCoefficients(P, I, D, F);
+            double k = bat.factor();
+            if (P != lastTuneP || I != lastTuneI || D != lastTuneD || F != lastTuneF
+                    || Math.abs(k - lastK) > 0.01) {
+                midtake.setVelocityPIDFCoefficients(P * k, I * k, D * k, F * k);
                 lastTuneP = P;
                 lastTuneI = I;
                 lastTuneD = D;
                 lastTuneF = F;
+                lastK = k;
             }
             midtake.setVelocity(rpm);
         }else midtake.setVelocity(0);
 
 
     }
+
+    public double getBatteryFactor(){ return bat.factor(); }
 
     public void Tune(double P, double I, double D, double F, double rpm){
         if (P != lastTuneP || I != lastTuneI || D != lastTuneD || F != lastTuneF) {
@@ -53,6 +60,7 @@ public class MidTake {
             lastTuneI = I;
             lastTuneD = D;
             lastTuneF = F;
+            lastK = -1;   // Activate reaplica o PIDF compensado depois do Tune
         }
         midtake.setVelocity(rpm);
     }
@@ -72,6 +80,7 @@ public class MidTake {
                 lastTuneI = I;
                 lastTuneD = D;
                 lastTuneF = F;
+                lastK = -1;   // Activate reaplica o PIDF compensado depois do Tune
             }
             midtake.setVelocity(rpm);
         }

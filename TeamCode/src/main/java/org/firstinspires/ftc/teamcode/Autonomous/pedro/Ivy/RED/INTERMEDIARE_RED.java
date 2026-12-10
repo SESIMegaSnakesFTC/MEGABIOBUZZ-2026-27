@@ -186,7 +186,7 @@ public class INTERMEDIARE_RED extends OpMode {
                         autoPathAuto.goTo(HiveTracking.StartPose.RED_GARDEN, 3, AutoPathAuto.Heading.FIXO),
                         waitMs(1900),
                         instant(() -> Feeding = false),
-                        instant(this::CloseArmFlower),
+
 
 
                         autoPathAuto.velocidade(0.8),
@@ -203,7 +203,7 @@ public class INTERMEDIARE_RED extends OpMode {
                                 sequential(
                                 ),
                                 sequential(
-                                        atirar(3000)
+                                        atirar(4500)
                                 )
                         ),
                         parallel(
@@ -436,7 +436,9 @@ public class INTERMEDIARE_RED extends OpMode {
 
 
 
-        hood.hold(feeder.getHoodPos()); // hood travado na posicao inicial
+        // hood pela distancia (ValuesToShoot); sem valor medido na tabela = travado onde esta
+        if (!Double.isNaN(targetHood)) hood.hoodAjust(targetHood, feeder.getHoodPos());
+        else hood.hold(feeder.getHoodPos());
 
         // Shooter | MidTake | Gate | Feeder
         if (!Shooting) timer.reset();   // timer conta desde que o shooter ligou

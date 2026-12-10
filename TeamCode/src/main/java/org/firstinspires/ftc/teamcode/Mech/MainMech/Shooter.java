@@ -49,31 +49,28 @@ public class Shooter {
             battery = hardwareMap.voltageSensor.iterator().next();
         }
         cachedVolts = (battery != null) ? battery.getVoltage() : PorcentOfBatteryOf;
+        bat = new BatteryComp(battery);
+        bat.update();
+        lastK = -1;
         timer.reset();
     }
 
+    /** Compensacao de bateria (P, D e F escalados pela tensao). */
+    private BatteryComp bat;
+    private double lastK = -1;
+
     public void Activate(boolean RT_ON, double TargetVelocity){
 
+        if (bat == null) bat = new BatteryComp(battery);
+        bat.update();   // le a tensao sempre, inclusive desligado (bateria em repouso e a referencia mais limpa)
+
         if (RT_ON){
-
-            if (timer.milliseconds() > 500){
-                if (battery != null){
-                    double v = battery.getVoltage();
-                    // Ignora leitura invalida ou queda brusca de tensao
-                    if (v > 7.0){
-                        // Filtro: suaviza as quedas momentaneas ao acelerar o shooter
-                        cachedVolts = 0.8 * cachedVolts + 0.2 * v;
-                    }
-                }
-                timer.reset();
-            }
-
-            double f = BasePotence * (PorcentOfBatteryOf/cachedVolts);
-
-            if(Math.abs(f - lastF) > 0.05){
-
-                shooter.setVelocityPIDFCoefficients(p, 0,d, f);
-                lastF = f;
+            // Bateria baixa -> fator > 1 -> PIDF mais forte: mesma resposta e mesma recuperacao entre bolas
+            double k = bat.factor();
+            if (Math.abs(k - lastK) > 0.01){
+                shooter.setVelocityPIDFCoefficients(p * k, 0, d * k, BasePotence * k);
+                lastK = k;
+                lastF = BasePotence * k;
             }
 
             shooter.setVelocity(TargetVelocity);
@@ -84,6 +81,10 @@ public class Shooter {
 
     }
 
+    /** Fator de bateria aplicado agora (telemetria). */
+    public double getBatteryFactor(){ return bat == null ? 1.0 : bat.factor(); }
+    public double getBatteryVolts(){ return bat == null ? Double.NaN : bat.getVolts(); }
+
     public void Tune(double P, double I, double D, double F, double rpm){
         if (P != lastTuneP || I != lastTuneI || D != lastTuneD || F != lastTuneF) {
             shooter.setVelocityPIDFCoefficients(P, I, D, F);
@@ -91,6 +92,7 @@ public class Shooter {
             lastTuneI = I;
             lastTuneD = D;
             lastTuneF = F;
+            lastK = -1;   // Activate reaplica o PIDF compensado depois do Tune
         }
         shooter.setVelocity(rpm);
     }
@@ -107,6 +109,7 @@ public class Shooter {
                 lastTuneI = I;
                 lastTuneD = D;
                 lastTuneF = F;
+                lastK = -1;   // Activate reaplica o PIDF compensado depois do Tune
             }
             shooter.setVelocity(rpm);
         }

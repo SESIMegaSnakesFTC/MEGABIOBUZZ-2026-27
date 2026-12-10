@@ -39,8 +39,34 @@ public class ValuesToShoot {
     }
 
 
+    // Fora da tabela a velocidade continua seguindo a distancia (reta media de todos os pontos),
+    // em vez de travar no valor da ponta. Limitada para nao pedir absurdo.
+    public static double MIN_VEL = 800, MAX_VEL = 2000;
+
     public static double motorPower(double distance){
-        return interpola(distance)[1];
+        if (Double.isNaN(distance) || ValoresShooting.isEmpty()) return Double.NaN;
+        double lo = ValoresShooting.firstKey(), hi = ValoresShooting.lastKey();
+        if (distance >= lo && distance <= hi) return interpola(distance)[1];
+
+        double slope = slopeVel();
+        double v = distance < lo
+                ? ValoresShooting.firstEntry().getValue()[1] + slope * (distance - lo)
+                : ValoresShooting.lastEntry().getValue()[1] + slope * (distance - hi);
+        return Math.max(MIN_VEL, Math.min(MAX_VEL, v));
+    }
+
+    /** Inclinacao media (ticks/s por polegada) pelos minimos quadrados; >= 0 (mais longe = mais forte). */
+    private static double slopeVel(){
+        int n = 0;
+        double sx = 0, sy = 0, sxx = 0, sxy = 0;
+        for (Map.Entry<Double, double[]> e : ValoresShooting.entrySet()){
+            double x = e.getKey(), y = e.getValue()[1];
+            if (Double.isNaN(y)) continue;
+            n++; sx += x; sy += y; sxx += x * x; sxy += x * y;
+        }
+        double den = n * sxx - sx * sx;
+        if (n < 2 || den == 0) return 0;
+        return Math.max(0, (n * sxy - sx * sy) / den);
     }
 
     private static double[] interpola(double distance){

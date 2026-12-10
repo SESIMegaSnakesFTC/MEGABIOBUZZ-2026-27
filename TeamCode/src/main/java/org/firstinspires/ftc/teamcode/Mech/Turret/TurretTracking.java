@@ -30,6 +30,65 @@ public class TurretTracking {
     private int lastTagId = -1;
     private double lastTx = Double.NaN;
     private int tagsUsadas = 0;
+    private int jumpCount = 0;          // frames seguidos com pulo grande no bias
+    private double jumpRef = 0;
+    private int rejeitadas = 0;         // frames descartados pelo filtro de pulo
+    private double lastMeasBias = Double.NaN;
+    private boolean congelado = false;  // bias travado por giro rapido
+
+    // ---------- Odometria primeiro: quando a Limelight pode corrigir ----------
+    // A Limelight so corrige depois de ver as tags SEM PARAR por TurretConfig.visionSeeMs (7 s).
+    // Corrigiu -> o contador zera e precisa de mais 7 s vendo para a proxima correcao.
+    private boolean firstFixDone = false;   // ja fez alguma correcao com a Limelight?
+    private long windowUntilMs = 0;         // janela de correcao aberta
+    private int fixFrames = 0;              // frames bons na janela atual
+    private int fixes = 0;                  // correcoes feitas (telemetria)
+    private long seeSinceMs = 0;            // desde quando ve as tags sem parar (0 = nao ve)
+    private long lastTagMs = 0;             // ultimo frame com tag da hive
+
+    /** Limelight pode corrigir agora? (so na janela aberta depois de 7 s vendo) */
+    public boolean isVisionWindowOpen() {
+        return System.currentTimeMillis() < windowUntilMs;
+    }
+
+    /** Abre a janela de correcao (chamado sozinho depois de 7 s vendo as tags). */
+    public void requestVisionFix() {
+        windowUntilMs = System.currentTimeMillis() + TurretConfig.visionFixWindowMs;
+        fixFrames = 0;
+    }
+
+    /** Texto para a telemetria. */
+    public String getVisionStatus() {
+        if (isVisionWindowOpen()) return "LL: CORRIGINDO";
+        String base = "ODOMETRIA (" + fixes + " correcoes)";
+        if (seeSinceMs == 0) return base + " | sem tag";
+        long falta = Math.max(0, TurretConfig.visionSeeMs - (System.currentTimeMillis() - seeSinceMs));
+        return String.format(java.util.Locale.US, "%s | vendo tag, corrige em %.1f s", base, falta / 1000.0);
+    }
+
+    /** Conta o tempo vendo as tags da hive; com 7 s seguidos abre a janela de correcao. */
+    private void contaTempoVendo(LLResult r, HiveTracking hive, long now) {
+        boolean ve = false;
+        if (r != null && r.isValid() && r.getStaleness() < TurretConfig.maxStaleMs) {
+            for (LLResultTypes.FiducialResult f : r.getFiducialResults()) {
+                if (hive.isTrackedTag(f.getFiducialId())) { ve = true; break; }
+            }
+        }
+        if (ve) {
+            if (seeSinceMs == 0 || now - lastTagMs > TurretConfig.visionLostMs) seeSinceMs = now;
+            lastTagMs = now;
+        } else if (now - lastTagMs > TurretConfig.visionLostMs) {
+            seeSinceMs = 0;   // perdeu a tag: recomeca a contar
+        }
+        if (seeSinceMs != 0 && !isVisionWindowOpen() && now - seeSinceMs >= TurretConfig.visionSeeMs) {
+            requestVisionFix();
+            seeSinceMs = now;   // proxima correcao so depois de mais 7 s vendo
+        }
+    }
+    // Kalman do bias
+    private double biasVar = 16.0;      // incerteza do bias (graus^2)
+    private long lastKfMs = 0;
+    private double lastGain = Double.NaN, lastR = Double.NaN;
 
     public TurretTracking(TurretController turret) { this.turret = turret; }
 
@@ -37,22 +96,41 @@ public class TurretTracking {
         return state == State.TRACK && turret.atTarget(TurretConfig.lockToleranceDeg);
     }
 
-    /* Onde a torreta ESTAVA no instante t (para bater o tx com a posicao da hora da foto). */
+    /*
+     * Onde a torreta ESTAVA no instante t (para bater o tx com a posicao da hora da foto).
+     * INTERPOLA entre as duas amostras vizinhas: sem isso, girando rapido o erro chega a
+     * (velocidade x 1 loop), varios graus.
+     */
     private double angleAt(long t) {
-        double best = hist.isEmpty() ? 0 : hist.peekFirst()[1];
+        double[] prev = null;
         for (double[] h : hist) {
-            if (h[0] <= t) best = h[1]; else break;
+            if (h[0] >= t) {
+                if (prev == null || h[0] <= prev[0]) return h[1];
+                double f = (t - prev[0]) / (h[0] - prev[0]);
+                return prev[1] + f * (h[1] - prev[1]);   // angulo da turret nao da volta: sem normalizar
+            }
+            prev = h;
         }
-        return best;
+        return prev != null ? prev[1] : turret.angleDeg;
     }
 
-    /* Pose do robo no instante t (mesma ideia do angleAt): o esperado tem que usar a pose da foto. */
+    /* Pose do robo no instante t, interpolada (mesma ideia do angleAt). */
     private double[] poseAt(long t) {
-        double[] best = poseHist.isEmpty() ? null : poseHist.peekFirst();
+        double[] prev = null;
         for (double[] h : poseHist) {
-            if (h[0] <= t) best = h; else break;
+            if (h[0] >= t) {
+                if (prev == null || h[0] <= prev[0]) return h;
+                double f = (t - prev[0]) / (h[0] - prev[0]);
+                return new double[]{
+                        t,
+                        prev[1] + f * (h[1] - prev[1]),
+                        prev[2] + f * (h[2] - prev[2]),
+                        prev[3] + f * normalize180(h[3] - prev[3])
+                };
+            }
+            prev = h;
         }
-        return best;
+        return prev;
     }
 
     private static double normalize180(double deg) {
@@ -66,21 +144,30 @@ public class TurretTracking {
     public void update(LLResult r, HiveTracking hive, double x, double y, double headingDeg) {
         long now = System.currentTimeMillis();
 
-        // hive trocou de lado: o bias veio das tags da outra hive, nao vale mais
-        if (sideInit && hive.isSideUp() != lastSideUp) onPoseCorrected();
+        // Hive trocou de lado: o bias e o erro da ODOMETRIA (nao das tags), entao continua valendo.
+        // (Antes zerava; com a Limelight desligada a maior parte do tempo, perderia a correcao.)
         lastSideUp = hive.isSideUp();
         sideInit = true;
 
         double odoAngleDeg = hive.turretAngleDeg(x, y, headingDeg);
         updateTargetVelocity(odoAngleDeg);
 
-        hist.addLast(new double[]{now, turret.angleDeg});
+        // angleDeg foi lido no turret.update() do loop ANTERIOR: guarda com o horario da leitura
+        long angT = turret.angleTimeMs > 0 ? turret.angleTimeMs : now;
+        double[] lastAng = hist.peekLast();
+        if (lastAng == null || angT > lastAng[0]) hist.addLast(new double[]{angT, turret.angleDeg});
         while (hist.size() > 40) hist.removeFirst();
         poseHist.addLast(new double[]{now, x, y, headingDeg});
         while (poseHist.size() > 40) poseHist.removeFirst();
 
         boolean fresh = r != null && r.isValid() && r.getStaleness() < TurretConfig.maxStaleMs;
         boolean good = false;
+
+        // ODOMETRIA PRIMEIRO: a Limelight so corrige depois de 7 s vendo as tags sem parar.
+        contaTempoVendo(r, hive, now);
+        if (!isVisionWindowOpen() || now < ignoreUntilMs) fresh = false;
+        // A Limelight so corrige a POSE dos pods; a turret mira so pela pose (sem bias de camera)
+        if (!TurretConfig.turretVisionBias) fresh = false;
 
         if (fresh && r.getTimestamp() != lastTs) {
             double latencyMs = r.getStaleness() + r.getCaptureLatency() + r.getTargetingLatency();
@@ -90,43 +177,61 @@ public class TurretTracking {
             double py = poseFoto != null ? poseFoto[2] : y;
             double ph = poseFoto != null ? poseFoto[3] : headingDeg;
 
-            // Cada tag da hive vista vira uma medida de bias, comparando com o angulo
-            // esperado DAQUELA tag (nao do centro da hive). Depois tira a media.
-            double somaBias = 0;
+            // Cada tag da hive vista vira uma medida de bias: tx medido x tx esperado DAQUELA
+            // tag, visto da LENTE (nao do eixo da turret -> sem erro de paralaxe).
+            // Media ponderada: tag na borda da imagem (distorcao da lente) pesa menos.
+            double somaBias = 0, somaPeso = 0;
             double ref = Double.NaN;
             int n = 0;
             for (LLResultTypes.FiducialResult f : r.getFiducialResults()) {
                 int id = f.getFiducialId();
                 if (!hive.isTrackedTag(id)) continue;
 
-                double meas = turretNaFoto + TurretConfig.txSign * f.getTargetXDegrees();
-                double esperado = hive.turretAngleToTagDeg(id, px, py, ph);
-                double b = normalize180(meas - esperado);
+                // NoCrosshair: angulo pelo centro otico, sem o offset do crosshair da Limelight
+                // (a conta ja e geometrica; um crosshair deslocado deixava a mira torta)
+                double tx = TurretConfig.txNoCrosshair
+                        ? f.getTargetXDegreesNoCrosshair() : f.getTargetXDegrees();
+                double ty = TurretConfig.txNoCrosshair
+                        ? f.getTargetYDegreesNoCrosshair() : f.getTargetYDegrees();
+                double az = TurretConfig.pitchCorrectionOn() ? levelAzimuthDeg(tx, ty) : tx;
+                double b = normalize180(TurretConfig.txSign * az
+                        - expectedTxDeg(hive, id, px, py, ph, turretNaFoto));
+                double k = az / TurretConfig.edgeTxDeg;
+                double w = 1.0 / (1.0 + k * k);
 
                 // media "circular": soma em relacao a primeira medida, evita bug perto de +-180
                 if (n == 0) ref = b;
-                somaBias += normalize180(b - ref);
+                somaBias += w * normalize180(b - ref);
+                somaPeso += w;
                 n++;
 
                 lastTagId = id;
-                lastTx = f.getTargetXDegrees();
+                lastTx = tx;
             }
 
             if (n > 0) {
-                good = true;
                 lastTs = r.getTimestamp();
-                seen++;
-                lastValidMs = now;
                 tagsUsadas = n;
 
                 // Bias = quanto a odometria esta errada em relacao a visao.
                 // Ele continua valendo quando a tag some, entao a odometria fica "recalibrada".
-                double measBias = normalize180(ref + somaBias / n);
-                if (!hasBias) {
-                    odoBias = measBias;   // primeira medida: pega direto
-                    hasBias = true;
+                lastMeasBias = normalize180(ref + somaBias / somaPeso);
+                if (acceptBias(lastMeasBias, n, somaPeso, now)) {
+                    good = true;
+                    seen++;
+                    lastValidMs = now;
+                    // so conta frame que ja CONCORDA com a mira (convergiu); com o passo
+                    // limitado, um erro grande leva alguns frames a mais
+                    if (Math.abs(normalize180(lastMeasBias - odoBias)) < 1.5) fixFrames++;
+                    // frames bons suficientes: correcao feita -> volta para so odometria
+                    if (fixFrames >= TurretConfig.visionFixFrames) {
+                        firstFixDone = true;
+                        windowUntilMs = 0;
+                        fixFrames = 0;
+                        fixes++;
+                    }
                 } else {
-                    odoBias = normalize180(odoBias + TurretConfig.alpha * normalize180(measBias - odoBias));
+                    good = seen > 0;   // frame suspeito: nao mexe no bias nem no estado
                 }
             }
         } else if (fresh) {
@@ -141,10 +246,124 @@ public class TurretTracking {
             state = State.ODO;
         }
 
-        target = odoAngleDeg + odoBias + hive.extraAimDeg(x, y, headingDeg);
+        // leadSec: mira um pouco a frente na direcao do giro (compensa o atraso do loop + motor)
+        target = odoAngleDeg + targetVelocity * TurretConfig.leadSec
+                + odoBias + hive.extraAimDeg(x, y, headingDeg);
         turret.setTarget(target);
     }
 
+
+    /**
+     * Converte (tx, ty) da camera INCLINADA em angulo horizontal real (no plano do chao).
+     * Camera inclinada p para cima: frente nivelada = cos(p) - tan(ty)*sin(p); lado = tan(tx).
+     */
+    static double levelAzimuthDeg(double txDeg, double tyDeg) {
+        double p = Math.toRadians(TurretConfig.camPitchDeg);
+        double lado = Math.tan(Math.toRadians(txDeg));
+        double frente = Math.cos(p) - Math.tan(Math.toRadians(tyDeg)) * Math.sin(p);
+        if (frente <= 1e-3) return txDeg;   // geometria impossivel: nao corrige
+        return Math.toDegrees(Math.atan2(lado, frente));
+    }
+
+    /**
+     * tx (graus, anti-horario +) em que a tag DEVERIA aparecer, visto da lente da camera.
+     * A lente fica camFwdIn a frente do eixo da turret; usar o eixo daria erro de paralaxe
+     * nas tags fora do centro (cresce perto da hive).
+     */
+    private static double expectedTxDeg(HiveTracking hive, int id,
+                                        double x, double y, double headingDeg, double turretDeg) {
+        double[] p = hive.tagPointOrHive(id);
+        double[] axis = HiveTracking.turretAxis(x, y, headingDeg);
+        double cam = Math.toRadians(headingDeg + turretDeg);
+        double fwd = TurretConfig.PoseCorrection.camFwdIn;
+        double left = TurretConfig.PoseCorrection.camLeftIn;
+        double cx = axis[0] + fwd * Math.cos(cam) - left * Math.sin(cam);
+        double cy = axis[1] + fwd * Math.sin(cam) + left * Math.cos(cam);
+        double bearing = Math.toDegrees(Math.atan2(p[1] - cy, p[0] - cx));
+        return normalize180(bearing - headingDeg - turretDeg);
+    }
+
+    /**
+     * Atualiza o bias com uma medida nova. Retorna false se a medida foi descartada.
+     * - Primeira medida: pega direto.
+     * - Pulo grande (> biasJumpDeg): so aceita depois de biasJumpConfirm frames seguidos
+     *   concordando entre si (um reflexo ou frame borrado nao puxa a mira).
+     * - Normal: filtro com alpha, mais suave com a turret girando rapido.
+     */
+    private boolean acceptBias(double meas, int nTags, double somaPeso, long now) {
+        // Girando rapido (chassi ou turret): a foto borra e qualquer erro de tempo vira graus.
+        // A odometria (IMU do Pinpoint) e precisa no giro -> segura o bias e so corrige parado/devagar.
+        congelado = hasBias && (Math.abs(chassisVelocity) > TurretConfig.freezeTurnDegPerSec
+                || Math.abs(turret.velDegPerSec) > TurretConfig.freezeTurretDegPerSec);
+        if (congelado) return false;
+
+        // Incerteza desta medida (graus^2): menos tags/tag na borda -> maior;
+        // girando -> maior (qualquer erro de tempo vira erro de angulo)
+        double turnSig = TurretConfig.kfTurnSigmaPerDegS
+                * (Math.abs(chassisVelocity) + Math.abs(turret.velDegPerSec));
+        double R = TurretConfig.kfMeasSigmaDeg * TurretConfig.kfMeasSigmaDeg / Math.max(somaPeso, 0.25)
+                + turnSig * turnSig;
+        lastR = R;
+
+        if (!hasBias) {
+            odoBias = meas;
+            biasVar = R;
+            lastKfMs = now;
+            hasBias = true;
+            jumpCount = 0;
+            return true;
+        }
+
+        if (TurretConfig.useKalman) {
+            // previsao: o erro da odometria pode ter andado desde a ultima medida
+            double dt = Math.max(0, (now - lastKfMs) / 1000.0);
+            lastKfMs = now;
+            biasVar = Math.min(biasVar + TurretConfig.kfDriftSigmaDegPerSqrtS
+                    * TurretConfig.kfDriftSigmaDegPerSqrtS * dt, 16.0);
+
+            double y = normalize180(meas - odoBias);
+            double S = biasVar + R;
+            if (y * y <= TurretConfig.kfGateSigma * TurretConfig.kfGateSigma * S) {
+                double K = biasVar / S;   // ganho otimo: confianca no bias x confianca na medida
+                // passo maximo por frame: corrige em alguns frames, sem passar do ponto
+                double passo = Math.max(-TurretConfig.maxBiasStepDeg,
+                        Math.min(TurretConfig.maxBiasStepDeg, K * y));
+                odoBias = normalize180(odoBias + passo);
+                biasVar = (1 - K) * biasVar;
+                lastGain = K;
+                jumpCount = 0;
+                return true;
+            }
+            // fora do esperado: cai na confirmacao de pulo abaixo (com o mesmo criterio)
+        }
+
+        double diff = normalize180(meas - odoBias);
+        if (TurretConfig.useKalman || Math.abs(diff) > TurretConfig.biasJumpDeg) {
+            if (jumpCount > 0 && Math.abs(normalize180(meas - jumpRef)) > TurretConfig.biasJumpDeg / 2) {
+                jumpCount = 0;   // nao bate com os pulos anteriores: recomeca
+            }
+            if (jumpCount == 0) jumpRef = meas;
+            jumpCount++;
+            if (jumpCount < TurretConfig.biasJumpConfirm) {
+                rejeitadas++;
+                return false;
+            }
+            // varios frames concordam: quem estava errado era o bias. Anda no maximo
+            // maxBiasStepDeg agora; a incerteza fica alta e os proximos frames completam.
+            odoBias = normalize180(odoBias + Math.max(-TurretConfig.maxBiasStepDeg,
+                    Math.min(TurretConfig.maxBiasStepDeg, normalize180(meas - odoBias))));
+            biasVar = 16.0;
+            lastKfMs = now;
+            jumpCount = 0;
+            return true;
+        }
+        jumpCount = 0;
+        double a = Math.abs(turret.velDegPerSec) > TurretConfig.movingTurretDegPerSec
+                ? TurretConfig.alphaMoving : TurretConfig.alpha;
+        if (nTags == 1) a *= TurretConfig.singleTagAlphaScale;
+        odoBias = normalize180(odoBias + a * diff);
+        return true;
+    }
 
     /**
      * Chamar quando o VisionPoseCorrector corrigir a pose do Pinpoint.
@@ -154,8 +373,20 @@ public class TurretTracking {
     public void onPoseCorrected() {
         odoBias = 0;
         hasBias = false;
+        jumpCount = 0;
         lastOdoAngle = Double.NaN;   // o salto da pose nao vira pico no targetVelocity
+        // O historico tinha as poses ANTIGAS: comparar as proximas fotos com elas media o erro
+        // inteiro de novo e a turret corrigia DUAS vezes (virava demais). Limpa, e ignora as
+        // fotos tiradas antes da correcao (ainda chegando por causa da latencia).
+        poseHist.clear();
+        ignoreUntilMs = System.currentTimeMillis() + 250;
+        // pose corrigida: fecha a janela; a proxima so depois de mais 7 s vendo as tags
+        windowUntilMs = 0;
+        firstFixDone = true;
+        fixes++;
     }
+
+    private long ignoreUntilMs = 0;
 
     public void updateHeading(double headingDeg) {
         long rn = System.currentTimeMillis();
@@ -202,6 +433,16 @@ public class TurretTracking {
     public int getSeen() { return seen; }
     /** Quantas tags da hive entraram na ultima medida. */
     public int getTagsUsadas() { return tagsUsadas; }
+    /** Frames descartados pelo filtro de pulo (se subir sem parar, biasJumpDeg esta apertado). */
+    public int getRejeitadas() { return rejeitadas; }
+    /** true = girando rapido, a visao nao esta mexendo no bias. */
+    public boolean isCongelado() { return congelado; }
+    /** Incerteza atual da mira pela visao (graus, 1 desvio padrao). */
+    public double getBiasSigmaDeg() { return Math.sqrt(biasVar); }
+    /** Ganho do Kalman na ultima medida (0 = ignorou, 1 = pegou direto). */
+    public double getLastGain() { return lastGain; }
+    /** Bias medido no ultimo frame (antes do filtro). */
+    public double getLastMeasBias() { return lastMeasBias; }
 
     public void reset() {
         state = State.ODO;
@@ -214,6 +455,13 @@ public class TurretTracking {
         lastTagId = -1;
         lastTx = Double.NaN;
         tagsUsadas = 0;
+        jumpCount = 0;
+        rejeitadas = 0;
+        lastMeasBias = Double.NaN;
+        congelado = false;
+        firstFixDone = false;   // bias zerado: precisa da 1a correcao de novo
+        windowUntilMs = 0;
+        fixFrames = 0;
         lastValidMs = 0;
         target = turret.angleDeg;
         turret.setTarget(turret.angleDeg);

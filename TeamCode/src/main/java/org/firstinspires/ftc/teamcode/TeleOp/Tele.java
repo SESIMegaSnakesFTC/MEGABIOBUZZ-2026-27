@@ -22,12 +22,16 @@ import org.firstinspires.ftc.teamcode.Mech.Led.RGB_Indicator;
 import org.firstinspires.ftc.teamcode.Mech.MainMech.MidTake;
 import org.firstinspires.ftc.teamcode.Mech.MainMech.Shooter;
 import org.firstinspires.ftc.teamcode.Mech.Servos.GateServo;
+import org.firstinspires.ftc.teamcode.Mech.Servos.HoodAim;
+import org.firstinspires.ftc.teamcode.Mech.Servos.HoodServo;
 import org.firstinspires.ftc.teamcode.Mech.Servos.LeftRampServo;
 import org.firstinspires.ftc.teamcode.Mech.Servos.RightRampServo;
 import org.firstinspires.ftc.teamcode.Mech.StoragePosition;
 import org.firstinspires.ftc.teamcode.Mech.TurnOn_TurnOff;
 import org.firstinspires.ftc.teamcode.Mech.ValuesToShoot;
+import org.firstinspires.ftc.teamcode.Mech.Turret.CameraAutoCal;
 import org.firstinspires.ftc.teamcode.Mech.Turret.HiveTracking;
+import org.firstinspires.ftc.teamcode.Mech.Turret.TurretConfig;
 import org.firstinspires.ftc.teamcode.Mech.Turret.TurretController;
 import org.firstinspires.ftc.teamcode.Mech.Turret.TurretTracking;
 import org.firstinspires.ftc.teamcode.Mech.Turret.VisionPoseCorrector;
@@ -57,6 +61,9 @@ public class Tele extends LinearOpMode {
     Feeder   feeder = new Feeder();
     MidTake  midTake= new MidTake();
     GateServo gateServo = new GateServo();
+    HoodServo hood = new HoodServo();
+    HoodAim hoodAim = new HoodAim();
+    CameraAutoCal camCal = new CameraAutoCal();
     RightRampServo Rightramp  = new RightRampServo();
     LeftRampServo Leftramp   = new LeftRampServo();
     AutoPathTeleOp autoPathTeleOp;
@@ -68,6 +75,22 @@ public class Tele extends LinearOpMode {
     HiveTracking hive;
     Shooter shooter;
     double InitialshooterVel = 1295;   // ultimo valor valido da tabela
+    double shooterTrim = -50;          // -50 em cima da tabela (+200 forte demais, -300 fraco demais); dpad cima/baixo do gamepad1 ajusta daqui
+    // Velocidade do midTake / velocidade do shooter. Mesma corrente, mesma engrenagem e mesmo motor = 1.0.
+    // Se as engrenagens/motores forem diferentes: (ticks/s do midTake) / (ticks/s do shooter) medidos girando juntos.
+    static final double MIDTAKE_RATIO = 1.0;
+    // P do PID de velocidade do midTake (era 2). Se o conjunto oscilar/zumbir, descer para 15.
+    static final double MIDTAKE_P = 30;
+    // Feeder: volta a empurrar quando o shooter esta a menos de FEED_READY_TOL do alvo (ticks/s)
+    // e para quando cai mais que FEED_STOP_DROP. Bolas saindo fracas -> diminuir FEED_READY_TOL.
+    static final double FEED_READY_TOL = 60;
+    static final double FEED_STOP_DROP = 120;
+    static final double FEED_STABLE_RISE = 5;      // subiu menos que isso no loop = estabilizou
+    static final double FEED_MAX_WAIT_MS = 500;    // espera maxima: depois disso libera de qualquer jeito
+    boolean shooterPronto = false;
+    double velLiberou = 0, lastVelReal = 0;
+    ElapsedTime esperaFeed = new ElapsedTime();
+    ElapsedTime estavelTimer = new ElapsedTime();
 
 
     ElapsedTime gateTime = new ElapsedTime();
@@ -121,6 +144,7 @@ public class Tele extends LinearOpMode {
         shooter.init(hardwareMap);
         midTake.init(hardwareMap);
         gateServo.init(hardwareMap);
+        hood.init(hardwareMap);
 
 
         follower = Constants.create(hardwareMap);
@@ -164,6 +188,9 @@ public class Tele extends LinearOpMode {
         limeLight.TurnON(red, hive.isSideUp());
         lastRaw = Math.toDegrees(follower.pose().heading());
         vision.reset();
+        // Turret ja comeca procurando a hive no start (gamepad2 A desliga/liga)
+        Track = true;
+        tracker.reset();
         while(opModeIsActive()){
 
 
@@ -245,7 +272,10 @@ public class Tele extends LinearOpMode {
             // Limelight corrige a pose do Pinpoint (X segurado aplica; solto so mede)
             limeLight.setSide(red, hive.isSideUp());
             LLResult ll = limeLight.getResult();
-            if (vision.update(ll, fx, fy, raw, turret.angleDeg, turret.velDegPerSec, gamepad1.x)) {
+            // A LIMELIGHT ACERTA A POSE DOS PODS (depois de ver as tags 7 s sem parar, contado no
+            // tracker). Depois disso turret, hood e shooter seguem SO a pose dos pods.
+            boolean llCorrige = Track && tracker.isVisionWindowOpen();
+            if (vision.update(ll, fx, fy, raw, turret.angleDeg, turret.velDegPerSec, llCorrige)) {
                 fx = vision.getCorrectedX();
                 fy = vision.getCorrectedY();
                 raw = vision.getCorrectedHeadingDeg();
@@ -254,7 +284,12 @@ public class Tele extends LinearOpMode {
             }
             hive.update(fx, fy);
 
-            feeder.activate(gamepad1.y || gamepad2.left_bumper, gamepad1.right_bumper || gamepad2.right_bumper);
+            // FEEDER: com o shooter ligado, so empurra a proxima bola quando o shooter RECUPEROU a
+            // velocidade (cada bola derruba a velocidade; sem isso a 2a/3a saiam mais fracas).
+            // shooterPronto vem do loop anterior (atualizado la embaixo, junto do shooter).
+            boolean querAlimentar = gamepad1.right_bumper || gamepad2.right_bumper;
+            feeder.activate(gamepad1.y || gamepad2.left_bumper,
+                    querAlimentar && (!RT_ON || shooterPronto));
 
             // TURRET: gamepad2 A liga/desliga o tracking; desligado = gatilhos do gamepad2
             Track = button.IsActivate(gamepad2.a, lastTrack, Track);
@@ -276,16 +311,60 @@ public class Tele extends LinearOpMode {
             }
 
 
-            // Shooter pela distancia horizontal (odometria) ate a hive; NaN na tabela = segura o ultimo
+            // HOOD + SHOOTER juntos: mesma distancia, pela pose dos pods.
+            // Hood por trigonometria, shooter pela tabela ValuesToShoot; os dois mudam suave.
             double distHive = hive.distanceFromTurretToHive(fx, fy, raw);
-            double vel = ValuesToShoot.motorPower(distHive);
-            if (!Double.isNaN(vel)) InitialshooterVel = vel;
+            // Distancia para HOOD + SHOOTER pela pose dos PODS (que a Limelight mantem certa).
+            double hoodPos = feeder.getHoodPos();
+            double hoodAlvo = hoodAim.updateOdo(distHive, hoodPos);   // distancia pelos PODS
+            // SEM ENCODER: hood pela posicao estimada do proprio servo (tempo de giro).
+            // Mais longe -> levanta; mais perto -> abaixa.
+            double hoodFrac = hoodAim.getHoodFraction();
+            hood.goToFraction(hoodFrac);
 
-            if (gamepad1.dpad_down && !lastDown) InitialshooterVel -= 20;
-            if (gamepad1.dpad_up && !lastUp) InitialshooterVel += 20;
+            double vel = hoodAim.getShooterVel();
+            if (!Double.isNaN(vel)) InitialshooterVel = vel;   // NaN na tabela = segura o ultimo
 
-            shooter.Activate(RT_ON, InitialshooterVel);
-            midTake.Activate(RT_ON, 2, 15.5, 0, 0, InitialshooterVel + 50);
+            // dpad do gamepad1: ajuste fino somado em cima da tabela (antes a tabela apagava o ajuste)
+            if (gamepad1.dpad_down && !lastDown) shooterTrim -= 20;
+            if (gamepad1.dpad_up && !lastUp) shooterTrim += 20;
+            lastDown = gamepad1.dpad_down;
+            lastUp = gamepad1.dpad_up;
+            double shooterVel = InitialshooterVel + shooterTrim;
+
+            // Shooter e MidTake estao na MESMA corrente: os dois tem que pedir a mesma velocidade
+            // (x relacao da corrente). Antes o midTake pedia +50 e ficava brigando com o shooter.
+            // P do midTake subiu de 2 para MIDTAKE_P: na mesma corrente ele AJUDA o shooter a
+            // recuperar depois de cada bola (antes so o shooter fazia forca). Os dois com bateria compensada.
+            shooter.Activate(RT_ON, shooterVel);
+            midTake.Activate(RT_ON, MIDTAKE_P, 15.5, 0, 0, shooterVel * MIDTAKE_RATIO);
+
+            // Pronto para a proxima bola: com histerese (volta a alimentar perto do alvo,
+            // para so quando cai bastante: nao fica liga/desliga)
+            double velReal = shooter.getVelocity();
+            // Pronto = perto do alvo OU a velocidade parou de subir (o shooter pode estabilizar um
+            // pouco abaixo do alvo) OU esperou demais. Nunca trava o feeder.
+            // Deixa de estar pronto quando cai FEED_STOP_DROP abaixo da velocidade em que liberou.
+            if (!RT_ON) {
+                shooterPronto = false;
+                esperaFeed.reset();
+            } else if (shooterPronto) {
+                if (velReal < velLiberou - FEED_STOP_DROP) {
+                    shooterPronto = false;
+                    esperaFeed.reset();
+                }
+            } else {
+                // estavel = ficou 150 ms SEGUIDOS sem subir (uma leitura repetida do encoder nao basta)
+                if (velReal - lastVelReal >= FEED_STABLE_RISE || velReal < shooterVel * 0.7) estavelTimer.reset();
+                boolean estavel = estavelTimer.milliseconds() > 150;
+                if (velReal > shooterVel - FEED_READY_TOL
+                        || estavel
+                        || esperaFeed.milliseconds() > FEED_MAX_WAIT_MS) {
+                    shooterPronto = true;
+                    velLiberou = velReal;
+                }
+            }
+            lastVelReal = velReal;
             //midTake.runWithout(RT_ON, 0.8f);
 
             gateServo.ShooterIsWorking(RT_ON && gateTime.milliseconds() > 800);
@@ -306,12 +385,17 @@ public class Tele extends LinearOpMode {
 
 
 
-            telemetry.addData("Mode", Mode ? "FieldCentric" : "Normal");
-            telemetry.addData("Holding", Hold);
-            telemetry.addLine("====================================");
-            telemetry.addData("Tracking (g2 A)", Track ? tracker.state : "OFF");
-            telemetry.addLine("================================================");
-            telemetry.addData("RPM", InitialshooterVel);
+            // ---- Telemetria: so o essencial ----
+            telemetry.addData("Turret", "%s  %.0f/%.0f graus%s",
+                    Track ? tracker.state : "MANUAL (g2 A)", turret.getTarget(), turret.angleDeg,
+                    turret.isUnwinding() ? "  DANDO A VOLTA" : "");
+            telemetry.addData("Shooter", "%.0f/%.0f  %s  (ajuste %+.0f)",
+                    InitialshooterVel + shooterTrim, velReal, shooterPronto ? "PRONTO" : "...", shooterTrim);
+            telemetry.addData("Hood", "%s  alvo %.0f%%  agora %.0f%%  pot %.2f",
+                    hood.getOpenLoopStatus(), hoodFrac * 100, hood.getEstimatedFraction() * 100, hood.getPower());
+            telemetry.addData("Distancia", "%.0f in (pods)", hoodAim.getDistance());
+            telemetry.addData("Bateria", "%.1f V", shooter.getBatteryVolts());
+            telemetry.addData("Mira", tracker.getVisionStatus());
             telemetry.update();
 
 
@@ -331,6 +415,7 @@ public class Tele extends LinearOpMode {
         Leftramp.Position(false);
         Rightramp.Position(false);
         gateServo.ShooterIsWorking(false);
+        hood.stop();
     }
     private void Flower(){
         Rightramp.Position(FLOWER_DOWN);

@@ -502,7 +502,9 @@ public class SOLO_BLUE extends OpMode {
 
 
 
-        hood.hold(feeder.getHoodPos()); // hood travado na posicao inicial
+        // hood pela distancia (ValuesToShoot); sem valor medido na tabela = travado onde esta
+        if (!Double.isNaN(targetHood)) hood.hoodAjust(targetHood, feeder.getHoodPos());
+        else hood.hold(feeder.getHoodPos());
 
         // Shooter | MidTake | Gate | Feeder
         if (!Shooting) timer.reset();   // timer conta desde que o shooter ligou

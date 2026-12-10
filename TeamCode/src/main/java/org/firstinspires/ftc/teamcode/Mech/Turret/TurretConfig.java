@@ -27,6 +27,71 @@ public class TurretConfig {
 
     // ---------- Visao / tracking ----------
     public static double alpha = 0.6;
+    // ODOMETRIA PRIMEIRO: a Limelight so corrige na 1a vez que ve as tags e quando o piloto
+    // aperta options no gamepad2. Cada correcao junta visionFixFrames frames bons e fecha.
+    public static int visionFixFrames = 5;
+    /** Tempo maximo da janela aberta pelo options (ms). Sem tag nesse tempo: nao corrige. */
+    public static long visionFixWindowMs = 2500;
+    /** A Limelight so corrige depois de ver as tags SEM PARAR por esse tempo (ms). */
+    public static long visionSeeMs = 7000;
+    /** false = a Limelight NAO mexe direto na mira da turret: so corrige a pose dos pods,
+     *  e turret, hood e shooter seguem a pose. true = volta a corrigir a mira pela camera. */
+    public static boolean turretVisionBias = false;
+    /** Tag sumiu por mais que isso (ms): o contador dos 7 s recomeca. */
+    public static long visionLostMs = 300;
+    /** Correcao maxima da mira por frame da Limelight (graus). Menor = corrige mais devagar, sem passar. */
+    public static double maxBiasStepDeg = 2.0;
+    // Filtro do bias com a turret girando rapido (imagem borrada + latencia pesam mais)
+    public static double alphaMoving = 0.25;
+    public static double movingTurretDegPerSec = 120;
+    // Medida que pula mais que isso do bias atual e suspeita (reflexo, tag errada, borrao).
+    // So e aceita se biasJumpConfirm frames seguidos concordarem entre si.
+    public static double biasJumpDeg = 5.0;
+    public static int biasJumpConfirm = 3;
+    // Acima disso a visao NAO mexe no bias (so a odometria mira). Evita o drift girando rapido.
+    public static double freezeTurnDegPerSec = 90;     // giro do chassi
+    public static double freezeTurretDegPerSec = 150;  // giro da turret
+    // Mira adiantada (s) na direcao do giro. 0 = desliga. Turret atrasada no giro -> subir; passando -> descer.
+    public static double leadSec = 0;   // antecipacao do giro DESLIGADA (era 0.03)
+    // Inclinacao da Limelight para CIMA, a partir da HORIZONTAL (graus). MEDIR com app de nivel.
+    // Com a camera inclinada, o tx de uma tag fora do centro e MENOR que o angulo real no chao:
+    // as tags da ponta (ex.: 34) puxavam a mira torta. Usado tambem no HoodAim (distancia).
+    public static double camPitchDeg = 55;
+    // true = corrige o tx pela inclinacao. DESLIGADO ate medir camPitchDeg (55 parece errado
+    // e foi suspeito do drift). Depois de medir, ligar e testar.
+    public static boolean txPitchCorrection = false;
+    // AUTO-CALIBRACAO (CameraAutoCal): robo PARADO vendo as tags -> mede a inclinacao sozinho
+    // e grava em camPitchDeg. Depois de calibrado, a correcao de inclinacao liga sozinha.
+    public static boolean autoPitch = true;
+    public static boolean pitchCalibrated = false;   // preenchido em tempo real; nao mexer
+    /** Altura do centro da lente da Limelight (in). 34,09 cm medido. */
+    public static double camHeightIn = 34.09 / 2.54;
+
+    /** Correcao de inclinacao ativa agora? (ligada na mao OU auto-calibrada) */
+    public static boolean pitchCorrectionOn() {
+        return txPitchCorrection || (autoPitch && pitchCalibrated);
+    }
+
+    // ---------- Filtro de Kalman do bias (TurretTracking) ----------
+    // Em vez de um alpha fixo, o filtro pesa cada medida pela confianca dela:
+    // mais tags, robo parado e tag no centro = confia mais; girando/uma tag/borda = confia menos.
+    public static boolean useKalman = true;
+    /** Ruido de UMA tag num frame bom (graus, desvio padrao). */
+    public static double kfMeasSigmaDeg = 1.2;
+    /** Quanto o erro da odometria pode andar por segundo (graus / raiz(s)). */
+    public static double kfDriftSigmaDegPerSqrtS = 0.6;
+    /** Extra de incerteza no bias por grau/s de giro do chassi. */
+    public static double kfTurnSigmaPerDegS = 0.01;
+    /** Medida a mais de N desvios do esperado = suspeita (vai para a confirmacao de pulo). */
+    public static double kfGateSigma = 3.5;
+
+    // true = usa o tx SEM o crosshair da Limelight. DESLIGADO (volta ao tx normal, como antes):
+    // se o crosshair foi calibrado de proposito, ele corrige a mira.
+    public static boolean txNoCrosshair = false;
+    // So 1 tag vista (geralmente a da ponta): confia menos (alpha x isso)
+    public static double singleTagAlphaScale = 0.4;
+    // Tags muito na borda da imagem (|tx| grande) tem distorcao da lente -> peso menor
+    public static double edgeTxDeg = 20.0;
     public static double lockToleranceDeg = 2;
     // Mira extra com o robo no lado da outra alianca (HiveTracking.extraAimDeg). 0 = desliga.
     public static double oppositeSideExtraDeg = 4.5;
@@ -69,7 +134,7 @@ public class TurretConfig {
 
         // ---------- Quanto corrigir ----------
         /** Fracao do erro medio de posicao aplicada por correcao (0..1). 1 = pula direto. */
-        public static double positionGain = 0.7;
+        public static double positionGain = 1.0;   // passa a posicao da Limelight inteira para os pods
         /** Corrigir heading pela visao? Comecar false: o IMU do Pinpoint costuma ser melhor. */
         public static boolean correctHeading = false;
         public static double headingGain = 0.3;

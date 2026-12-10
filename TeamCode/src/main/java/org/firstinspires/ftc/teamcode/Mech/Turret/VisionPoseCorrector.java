@@ -79,6 +79,8 @@ public class VisionPoseCorrector {
     private double visX = Double.NaN, visY = Double.NaN;
     private double innovX = Double.NaN, innovY = Double.NaN, yawErrDeg = Double.NaN;
     private double tagDistIn = Double.NaN;
+    private long lastVisionOkMs = 0;
+    private double visOffX = 0, visOffY = 0;   // visao - odometria, na ultima pose boa
     private double corrX, corrY, corrH;
     private double lastAppliedDx = 0, lastAppliedDy = 0, lastAppliedDh = 0;
     private int corrections = 0, rejections = 0;
@@ -175,6 +177,12 @@ public class VisionPoseCorrector {
         yawErrDeg = normalize180(camYaw - (mountDeg + TurretConfig.PoseCorrection.camYawOffsetDeg));
         if (Math.abs(yawErrDeg) > TurretConfig.PoseCorrection.maxYawErrorDeg) { status = Status.YAW_MISMATCH; return; }
 
+        // Passou nos filtros de qualidade: visX/visY e uma pose boa da Limelight (mesmo que
+        // a odometria esteja longe dela). Usado para a distancia do shooter/hood.
+        lastVisionOkMs = now;
+        visOffX = rx - s.x;
+        visOffY = ry - s.y;
+
         innovX = rx - s.x;
         innovY = ry - s.y;
         Innov in = new Innov(now, innovX, innovY, yawErrDeg);
@@ -233,6 +241,10 @@ public class VisionPoseCorrector {
             s.y += ddy;
             s.h = normalize180(s.h + ddh);
         }
+
+        // a odometria ja recebeu essa parte da correcao: tira do offset da distancia
+        visOffX -= ddx;
+        visOffY -= ddy;
 
         lastAppliedDx = ddx;
         lastAppliedDy = ddy;
@@ -297,6 +309,7 @@ public class VisionPoseCorrector {
         forceApply = false;
         speedInPerSec = 0;
         turnDegPerSec = 0;
+        lastVisionOkMs = 0;
         status = Status.NO_DATA;
     }
 
@@ -305,6 +318,17 @@ public class VisionPoseCorrector {
     public double getCorrectedX() { return corrX; }
     public double getCorrectedY() { return corrY; }
     public double getCorrectedHeadingDeg() { return corrH; }
+    /**
+     * Distancia (in) do eixo da turret ate a hive pela pose da Limelight, se ela foi medida
+     * ha menos de maxAgeMs. NaN se nao ha pose recente. Mesma conta da odometria.
+     */
+    public double visionDistanceToHive(HiveTracking hive, double x, double y, double headingDeg, long maxAgeMs) {
+        if (lastVisionOkMs == 0 || System.currentTimeMillis() - lastVisionOkMs > maxAgeMs) return Double.NaN;
+        // Usa o ERRO medido (visao - odometria na hora da foto) somado na pose ATUAL:
+        // continua certo com o robo andando depois da foto.
+        return hive.distanceFromTurretToHive(x + visOffX, y + visOffY, headingDeg);
+    }
+
     public double getVisionX() { return visX; }
     public double getVisionY() { return visY; }
     public double getInnovX() { return innovX; }

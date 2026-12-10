@@ -57,7 +57,7 @@ public class HiveTracking {
         //FLOWER
         RED_MIDFflower(Alliance.RED, 22.5, 46.5, 180),
         RED_MIDGflower(Alliance.RED, 12.5, 46.5, 180),
-        RED_MIDGflowerAUTO(Alliance.RED, 10, 46.5, 180),
+        RED_MIDGflowerAUTO(Alliance.RED, 7, 46.5, 180),
         RED_UPFflower (Alliance.RED, 46.7, 118.5, 90),
         RED_UPGflower (Alliance.RED, 46.7, 132, 90),
         RED_UPGflowerAUTO (Alliance.RED, 46.7, 136.2, 90),
@@ -124,35 +124,58 @@ public class HiveTracking {
     // da hive -> sem isso, ver a tag da esquerda puxa a mira para a esquerda e vice-versa.
     // Enquanto estiver NaN, a tag e comparada com o centro da hive (comportamento antigo).
     private static final Map<Integer, double[]> TAG_POS = new HashMap<>();
+    // TEM que ficar ANTES do static {} abaixo: o Java roda na ordem do arquivo. Declarado
+    // depois, o mapa ainda era null quando o bloco rodava -> erro ao carregar a classe ->
+    // o app do Robot Controller caia (Driver Hub desconectava ao dar play).
+    private static final Map<Integer, Double> TAG_Z_IN = new HashMap<>();
 
     static {
         // Medido com a Limelight (Tag Size 80,3 mm). Y = face das tags; X centralizado
         // na hive (tags simetricas na boca), mantendo o espacamento medido.
         // Mesmos valores do Limelight/hives_vermelhas.fmap -> mudar os dois juntos.
-        // RED_DOWN (face aponta para -y) - IDs fisicos 34-37 (confirmado na Limelight 09/12/2026)
-        tag(30, 64.3, 83.7);
-        tag(31, 60.8, 83.7);
-        tag(32, 55.2, 83.7);
-        tag(33, 51.7, 83.7);
-        // RED_UP (face aponta para +y) - IDs fisicos 30-33
-        tag(34, 51.5, 60);
-        tag(35, 55.4, 60);
-        tag(36, 60.6, 60);
-        tag(37, 64.5, 60);
-        //BLUE_DOWN
-        tag(38, 77.5, 60);
-        tag(39, 81.1, 60);
-        tag(40, 86.3, 60);
-        tag(41, 90.4, 60);
-        //RED_UP
-        tag(42, 90.2, 83.7);
-        tag(43, 86.7, 83.7);
-        tag(44, 81.1, 83.7);
-        tag(45, 77.5, 83.7);
+        //
+        // CORRIGIDO (10/12/2026): as tags 30-33 estavam em y = 83.7, mas o .fmap da Limelight
+        // tem y = 78.9 (ftc x = -0.1753 m). Os dois paineis ficam 78.9 - 60 = 18.8 in um do
+        // outro = distancia entre as CELLS no manual (TU12, 9.6.2). Com 83.7 dava 23.7 in:
+        // a mira da hive UP saia torta. As azuis UP (42-45) tinham o mesmo erro.
+        // Altura (z) de cada tag tambem vem do .fmap: 30-33 = 1.10 m, 34-37 = 1.13 m.
+        //
+        // RED_UP (face aponta para +y) - IDs 30-33
+        tag(30, 64.3, 78.9, 1.10);
+        tag(31, 60.8, 78.9, 1.10);
+        tag(32, 55.2, 78.9, 1.10);
+        tag(33, 51.7, 78.9, 1.10);
+        // RED_DOWN (face aponta para -y) - IDs 34-37 (confirmado na Limelight 09/12/2026)
+        tag(34, 51.5, 60, 1.13);
+        tag(35, 55.4, 60, 1.13);
+        tag(36, 60.6, 60, 1.13);
+        tag(37, 64.5, 60, 1.13);
+        // BLUE_DOWN - alturas copiadas do vermelho (CONFERIR no campo)
+        tag(38, 77.5, 60, 1.13);
+        tag(39, 81.1, 60, 1.13);
+        tag(40, 86.3, 60, 1.13);
+        tag(41, 90.4, 60, 1.13);
+        // BLUE_UP
+        tag(42, 90.2, 78.9, 1.10);
+        tag(43, 86.7, 78.9, 1.10);
+        tag(44, 81.1, 78.9, 1.10);
+        tag(45, 77.5, 78.9, 1.10);
     }
 
-    private static void tag(int id, double x, double y) {
+    private static void tag(int id, double x, double y, double zMeters) {
         TAG_POS.put(id, new double[]{x, y});
+        TAG_Z_IN.put(id, zMeters * 39.3701);
+    }
+
+    /** Altura (in) do centro da tag acima do chao, do .fmap. NaN se desconhecida. */
+    public static double getTagHeightIn(int id) {
+        Double z = TAG_Z_IN.get(id);
+        return z == null ? Double.NaN : z;
+    }
+
+    /** Posicao (x, y) da tag no campo, ou null. */
+    public static double[] getTagPosition(int id) {
+        return hasTagPosition(id) ? TAG_POS.get(id) : null;
     }
 
     /**
@@ -161,6 +184,15 @@ public class HiveTracking {
     public static boolean hasTagPosition(int id) {
         double[] p = TAG_POS.get(id);
         return p != null && !Double.isNaN(p[0]) && !Double.isNaN(p[1]);
+    }
+
+    /**
+     * Ponto (x, y) no campo que a tag representa: a posicao medida da tag, ou o centro
+     * da hive atual se a tag ainda nao foi medida.
+     */
+    public double[] tagPointOrHive(int id) {
+        if (hasTagPosition(id)) return TAG_POS.get(id);
+        return new double[]{getHiveX(), getHiveY()};
     }
 
     // ---------- Ajustes ----------
