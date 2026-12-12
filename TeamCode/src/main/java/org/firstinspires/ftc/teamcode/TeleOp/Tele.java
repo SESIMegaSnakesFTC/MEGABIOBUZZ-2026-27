@@ -71,10 +71,12 @@ public class Tele extends LinearOpMode {
     VisionPoseCorrector vision;
     HiveTracking hive;
     Shooter shooter;
-    double InitialshooterVel = 1295;   // ultimo valor valido da tabela
+    double InitialshooterVel = 10;
+    double compensador = 0;// ultimo valor valido da tabela
 
 
     ElapsedTime gateTime = new ElapsedTime();
+    boolean noAlvo = false;   // shooter chegou no alvo neste tiro
     //BUTTON'S
 
     boolean lastLB = false, FLOWER_DOWN = false;
@@ -82,7 +84,7 @@ public class Tele extends LinearOpMode {
     boolean lastHold = false, Hold = false;
     boolean lastMode = false, Mode = false;
     boolean lastRT = false, RT_ON = false;
-    boolean lastTrack = false, Track = false;
+    boolean lastTrack = false, Track = true;
     boolean lastDown = false, lastUp = false;
 
     double lastRaw = 0, headingUnwrapped = 0;
@@ -161,7 +163,7 @@ public class Tele extends LinearOpMode {
 
         boolean red = alliance == HiveTracking.Alliance.RED;
         Pose start = StoragePosition.LastPose != null ? StoragePosition.LastPose
-                : (red ? HiveTracking.StartPose.RED_DOWN : HiveTracking.StartPose.BLUE_DOWN).toPose();
+                : (red ? HiveTracking.StartPose.RED_DOWNTELE : HiveTracking.StartPose.BLUE_DOWNTELE).toPose();
         follower.setPose(start);
         follower.manual(0,0,0);
         follower.update();
@@ -259,8 +261,6 @@ public class Tele extends LinearOpMode {
             }
             hive.update(fx, fy);
 
-            feeder.activate(gamepad1.y || gamepad2.left_bumper, gamepad1.right_bumper || gamepad2.right_bumper);
-
             // TURRET: gamepad2 A liga/desliga o tracking; desligado = gatilhos do gamepad2
             Track = button.IsActivate(gamepad2.a, lastTrack, Track);
             if (Track && gamepad2.a && !lastTrack) tracker.reset(); // so na borda que liga
@@ -287,30 +287,30 @@ public class Tele extends LinearOpMode {
             // Shooter ligado: hood forca para baixo; desligado: segue a mira pela distancia
             if (RT_ON) hood.forceDown();
             else hood.goToFraction(hoodAim.getHoodFraction());
-            double vel = ValuesToShoot.motorPower(distHive);
+            double vel = ValuesToShoot.motorPower(distHive, hive.getAlliance());
             if (!Double.isNaN(vel)) InitialshooterVel = vel;
 
-            // dpad ^ v: F do shooter e do midTake juntos (o Activate reenvia com o fator de bateria)
-            double passoF = 0;
-            if (gamepad1.dpad_up && !lastUp) passoF = 0.1;
-            if (gamepad1.dpad_down && !lastDown) passoF = -0.1;
-            if (passoF != 0) {
-                shooter.setPIDF(Shooter.kP, Shooter.kI, Shooter.kD, Math.max(0, Shooter.kF + passoF));
-                MidTake.FOLLOW_F = Math.max(0, MidTake.FOLLOW_F + passoF);
-            }
+            // dpad ^ v: soma/tira 50 ticks/s do alvo do shooter
+            if (gamepad1.dpad_up && !lastUp) compensador += 50;
+            if (gamepad1.dpad_down && !lastDown) compensador -= 50;
             lastDown = gamepad1.dpad_down;
             lastUp = gamepad1.dpad_up;
 
-            double alvoRpm = Math.max(0, InitialshooterVel);
-            shooter.Activate(RT_ON, alvoRpm);
-            midTake.followShooter(RT_ON, alvoRpm);
-            //midTake.runWithout(RT_ON, 0.8f);
+            double alvoRpm = Math.max(0, InitialshooterVel) + compensador;
+            shooter.Activate(RT_ON, alvoRpm );
+            midTake.run(RT_ON);
 
-            //just run this shit
 
-            ;
+            // Feeder: RB empurra, Y/LB volta bola (sem trava de estabilizacao)
+            feeder.activate(gamepad1.y || gamepad2.left_bumper,
+                    gamepad1.right_bumper || gamepad2.right_bumper);
 
-            gateServo.ShooterIsWorking(RT_ON && gateTime.milliseconds() > 800);
+
+
+            // gate so com o shooter no alvo (tra va aberto ate desligar); 3 s = abre mesmo assim
+            if (!RT_ON) noAlvo = false;
+            else if (shooter.atSpeed(alvoRpm, 60)) noAlvo = true;
+            gateServo.ShooterIsWorking(RT_ON && (noAlvo || gateTime.milliseconds() > 3000));
 
             //BALL's COUNTER
 
@@ -333,18 +333,13 @@ public class Tele extends LinearOpMode {
             telemetry.addLine("====================================");
             telemetry.addData("Tracking (g2 A)", Track ? tracker.state : "OFF");
             telemetry.addLine("================================================");
-            telemetry.addData("Shooter alvo", "%.0f ticks/s (%.0f RPM)", alvoRpm, Shooter.ticksToRpm(alvoRpm));
-            telemetry.addData("F (dpad ^ v)", "shooter %.2f | midTake %.2f", Shooter.kF, MidTake.FOLLOW_F);
-            telemetry.addData("Shooter medido", "%.0f ticks/s (%.0f RPM) | %s",
-                    shooter.getVelocity(), shooter.getVelocityRpm(), RT_ON ? "LIGADO" : "desligado");
-            telemetry.addData("Potencia comandada", "shooter=%.3f | midTake=%.3f",
-                    shooter.getControlPower(), midTake.getAssistPower());
-            telemetry.addData("MidTake diagnostico", "comando=%.2f | estado=%s",
-                    midTake.getAssistPower(), RT_ON ? "ligado" : "desligado");
-            telemetry.addData("Bateria shooter", "%.2f V | fator PIDF %.3f",
-                    shooter.getBatteryVolts(), shooter.getBatteryFactor());
-            telemetry.addData("Hood", "%.3f (%s)", hood.getPosition(), RT_ON ? "FORCADO BAIXO" : "mira");
-            telemetry.addData("Angle", d);
+            // Shooting em rpm
+            double velShRpm = Math.abs(shooter.getVelocityRpm());
+            double alvoShRpm = Shooter.ticksToRpm(alvoRpm);
+            telemetry.addData("Shooter", RT_ON ? "LIGADO" : "desligado");
+            telemetry.addData("Alvo", "%.0f rpm (tabela %.0f %+.0f dpad, ticks/s)", alvoShRpm, InitialshooterVel, compensador);
+            telemetry.addData("Vel", "%.0f rpm", velShRpm);
+            telemetry.addData("Erro", "%.0f rpm", alvoShRpm - velShRpm);
             telemetry.update();
 
 

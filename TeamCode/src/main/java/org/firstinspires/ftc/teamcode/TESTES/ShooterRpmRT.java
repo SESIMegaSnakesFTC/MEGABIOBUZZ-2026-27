@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.TESTES;
 
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
@@ -15,6 +16,8 @@ import org.firstinspires.ftc.teamcode.Mech.TurnOn_TurnOff;
  *
  * dpad cima/baixo: +/- 50 RPM | dpad direita/esquerda: +/- 250 RPM
  */
+
+@Disabled
 @TeleOp(name = "ShooterRpmRT", group = "TESTES")
 public class ShooterRpmRT extends LinearOpMode {
 
@@ -57,7 +60,7 @@ public class ShooterRpmRT extends LinearOpMode {
 
             // Os dois motores recebem o alvo em ticks/s e usam PIDF do hub.
             shooter.Activate(rtOn, Shooter.rpmToTicks(targetRpm));   // Activate usa ticks/s do motor
-            midTake.followShooter(rtOn, Shooter.rpmToTicks(targetRpm));
+            midTake.run(rtOn);
 
             double rpm = Math.abs(shooter.getVelocityRpm());
             boolean pronto = rtOn && Math.abs(targetRpm - rpm) < RPM_TOLERANCE;
@@ -75,6 +78,6 @@ public class ShooterRpmRT extends LinearOpMode {
         }
 
         shooter.Activate(false, 0);
-        midTake.followShooter(false, 0);
+        midTake.run(false);
     }
 }

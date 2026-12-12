@@ -1,11 +1,12 @@
 package org.firstinspires.ftc.teamcode.TESTES;
 
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import org.firstinspires.ftc.teamcode.Mech.MainMech.Shooter;
 
-
+@Disabled
 @TeleOp(name = "TestPoseShooter")
 public class TestBore extends LinearOpMode {
 

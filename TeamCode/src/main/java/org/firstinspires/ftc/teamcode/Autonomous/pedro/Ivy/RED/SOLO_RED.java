@@ -48,7 +48,6 @@ public class SOLO_RED extends OpMode {
     //SHOOTING
     private final boolean USING_LIMELIGHT = true;
     private boolean CORRECT_ODO = true;
-    private final float TIME_GATE = 0.5f;
 
     private Follower follower;
 
@@ -445,8 +444,9 @@ public class SOLO_RED extends OpMode {
         );
     }
 
+    /** Shooter liga; depois de 2,5 s abre o gate e libera feeder e midTake. */
     private boolean gateOpen(){
-        return Shooting && timer.seconds() > TIME_GATE;
+        return Shooting && timer.seconds() > 2.5;
     }
 
 
@@ -502,8 +502,8 @@ public class SOLO_RED extends OpMode {
 
         // Valores de tiro (segura o último válido)
         double distance = hive.distanceFromTurretToHive(x, y, head); // horizontal, odometria (chave do ValuesToShoot)
-        double newMotor = ValuesToShoot.motorPower(distance);
-        double newHood  = ValuesToShoot.servoPosition(distance);
+        double newMotor = ValuesToShoot.motorPower(distance, hive.getAlliance());
+        double newHood  = ValuesToShoot.servoPosition(distance, hive.getAlliance());
         if (!Double.isNaN(newMotor)) motorPotence = newMotor;
         if (!Double.isNaN(newHood))  targetHood = newHood;
 
@@ -517,10 +517,10 @@ public class SOLO_RED extends OpMode {
         // Shooter | MidTake | Gate | Feeder
         if (!Shooting) timer.reset();   // timer conta desde que o shooter ligou
         shooter.Activate(Shooting, motorPotence);
-        midTake.followShooter(Shooting, motorPotence);
+        midTake.run(gateOpen());
         gate.ShooterIsWorking(gateOpen());
 
-        feeder.activate(Intake, Feeding);   // tiro: só com o gate aberto; Intake = RB
+        feeder.activate(Intake, Feeding && (!Shooting || gateOpen()));   // tiro: só com o gate aberto; Intake = RB
         Flower();
         // Contador de bolas -> cor do indicador
         indicator.setColorBasedInNumber(sensor.CountBall(false, 35, 75, 2));

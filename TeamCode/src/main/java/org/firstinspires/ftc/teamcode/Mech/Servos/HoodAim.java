@@ -64,7 +64,7 @@ public class HoodAim {
             }
         }
 
-        double velAlvo = Double.isNaN(distFiltered) ? Double.NaN : ValuesToShoot.motorPower(distFiltered);
+        double velAlvo = Double.isNaN(distFiltered) ? Double.NaN : ValuesToShoot.motorPower(distFiltered, hive.getAlliance());
         if (!Double.isNaN(velAlvo)) {
             if (Double.isNaN(shooterVel)) shooterVel = velAlvo;
             double step = maxShooterAccel * dt;

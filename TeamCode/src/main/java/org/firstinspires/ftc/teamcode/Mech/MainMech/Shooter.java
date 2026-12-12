@@ -5,12 +5,15 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 public class Shooter {
 
     /** Ticks por volta do encoder interno do motor. */
     private static final double MOTOR_TICKS_PER_REV = 28.0;
-    public static double kP = 64, kI = 0, kD = 5, kF = 15.5;
+    // Tuning 12/12 (shooter sozinho, midTake em setPower): alvo 1095 ticks/s (2346 rpm), bateria 12,56 V (fator 1,054).
+    // Valores na referencia 13,24 V: o BatteryComp multiplica pelo fator.
+    public static double kP = 1.2 , kI = 0, kD = 0.5, kF = 13;
     public static double MAX_TICKS_PER_SEC = 2800;
 
     DcMotorEx shooter;
@@ -70,6 +73,33 @@ public class Shooter {
 
     }
 
+    // Estados do tiro: feeder so empurra bola em ESTAVEL
+    public enum FeedState { DESLIGADO, ACELERANDO, ESTAVEL }
+    public static double STABLE_TOL = 100;   // ticks/s (~215 rpm): |erro| abaixo disso conta como estavel
+    public static double DROP_TOL = rpmToTicks(300);   // 300 rpm = 140 ticks/s: caiu mais que isso volta a acelerar
+    public static double STABLE_MS = 250;    // tempo seguido dentro da tolerancia
+    private FeedState feedState = FeedState.DESLIGADO;
+    private final ElapsedTime stableTimer = new ElapsedTime();
+
+    /** Atualiza 1x por loop. Histerese (STABLE_TOL < DROP_TOL) evita liga/desliga do feeder. */
+    public FeedState updateFeedState(boolean on, double targetVelocity){
+        double err = targetVelocity - Math.abs(shooter.getVelocity());   // abs: o encoder le negativo
+        if (!on) feedState = FeedState.DESLIGADO;
+        else if (feedState == FeedState.ESTAVEL){
+            if (err > DROP_TOL) feedState = FeedState.ACELERANDO;
+        }
+        else {
+            if (feedState == FeedState.DESLIGADO || Math.abs(err) > STABLE_TOL) {
+                feedState = FeedState.ACELERANDO;
+                stableTimer.reset();
+            }
+            if (Math.abs(err) <= STABLE_TOL && stableTimer.milliseconds() >= STABLE_MS) feedState = FeedState.ESTAVEL;
+        }
+        return feedState;
+    }
+
+    public FeedState getFeedState(){ return feedState; }
+
     /** Fator de bateria aplicado agora (telemetria). */
     public double getBatteryFactor(){ return bat == null ? 1.0 : bat.factor(); }
     public double getBatteryVolts(){ return bat == null ? Double.NaN : bat.getVolts(); }
@@ -112,6 +142,11 @@ public class Shooter {
 
 
     public double getVelocity(){ return shooter.getVelocity();}
+
+    /** Velocidade dentro de +-tol do alvo (abs: o encoder le negativo). */
+    public boolean atSpeed(double target, double tol){
+        return Math.abs(Math.abs(getVelocity()) - target) < tol;
+    }
     /** Corrente do motor (A): alta com velocidade baixa = travado ou brigando. */
     public double getCurrentAmps(){ return shooter.getCurrent(CurrentUnit.AMPS); }
 

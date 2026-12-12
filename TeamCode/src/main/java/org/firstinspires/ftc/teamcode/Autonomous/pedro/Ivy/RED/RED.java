@@ -48,7 +48,6 @@ public class RED extends OpMode {
     //SHOOTING
     private final boolean USING_LIMELIGHT = true;
     private boolean CORRECT_ODO = true;
-    private final float TIME_GATE = 0.5f;
 
     private Follower follower;
 
@@ -87,13 +86,14 @@ public class RED extends OpMode {
 
     //FOR HIVE VERIFYCATION
     private double TYinit;
-    private static final double FEED_POWER_TIRO = 0.8;   // feedback: feeder rapido demais no tiro
     private boolean HiveDown;
 
     //==============================
 
     private final ElapsedTime timer = new ElapsedTime();
     private final ElapsedTime timeSeeTag = new ElapsedTime();
+    private final ElapsedTime timerVerifyHive = new ElapsedTime();
+    private final ElapsedTime semTag = new ElapsedTime();
     private LLResult ll;
     private double lastHead, headUnwrapped;
     private double voltage = 12.2;
@@ -183,6 +183,9 @@ public class RED extends OpMode {
                         instant(() -> Feeding = false),
                         autoPathAuto.velocidade(1),
                         autoPathAuto.goTo(HiveTracking.StartPose.RED_LEFT_DOWN_CORNER, 3, AutoPathAuto.Heading.FIXO),
+                        verificaHive(),
+                        // caiu -> so estaciona; nao caiu -> atira 3 s e estaciona
+                        conditional(() -> HiveDown, instant(() -> {}), atirar(3000)),
                         parallel(
                                 autoPathAuto.goTo(HiveTracking.StartPose.RED_PARKAUTO, 8, AutoPathAuto.Heading.FIXO),
                                 instant(() -> turretHome = true)
@@ -291,6 +294,24 @@ public class RED extends OpMode {
     private void CloseArmFlower(){
         OpenRamp = false;
     }
+    /** Olha a hive por ate 1,5 s (sai cedo se cair) e guarda o resultado em HiveDown. */
+    private Command verificaHive(){
+        return sequential(
+                instant(() -> { timerVerifyHive.reset(); semTag.reset(); TYinit = Double.NaN; }),
+                waitUntil(() -> hiveCaiu() || timerVerifyHive.seconds() > 1.5),
+                instant(() -> HiveDown = hiveCaiu())
+        );
+    }
+    /** Hive caiu: TY mudou > 5 com a tag vista, ou tag perdida por 300 ms (ignora falha de 1 quadro). */
+    private boolean hiveCaiu(){
+        if (SeeingTag()) {
+            semTag.reset();
+            if (Double.isNaN(TYinit)) TYinit = ll.getTy();   // referencia = primeira leitura com tag
+            return Math.abs(TYinit - ll.getTy()) > 5;
+        }
+        return semTag.milliseconds() > 300;
+    }
+
     private boolean SeeingTag(){ // sem timeout
         return ll != null && ll.isValid();
     }
@@ -303,9 +324,14 @@ public class RED extends OpMode {
     /** Espera o gate, alimenta por "ms" e encerra o tiro. */
     private Command atirar(double ms){
         return sequential(
-                instant(() -> {Shooting = true; Feeding = true;}),
+                instant(() -> Shooting = true),
                 waitUntil(this::gateOpen),
-                waitMs(ms),
+                instant(() -> Feeding = true),
+                waitMs(1500),
+                instant(() -> {Intake = true; Feeding = false;}),
+                waitMs(100),
+                instant(() -> {Feeding = true; Intake = false;}),
+                waitMs(ms-2400),
                 fimTiro()
 
         );
@@ -325,8 +351,9 @@ public class RED extends OpMode {
         );
     }
 
+    /** Shooter liga; depois de 2,5 s abre o gate e libera feeder e midTake. */
     private boolean gateOpen(){
-        return Shooting && timer.seconds() > TIME_GATE;
+        return Shooting && timer.seconds() > 2.5;
     }
 
 
@@ -382,8 +409,8 @@ public class RED extends OpMode {
 
         // Valores de tiro (segura o último válido)
         double distance = hive.distanceFromTurretToHive(x, y, head); // horizontal, odometria (chave do ValuesToShoot)
-        double newMotor = ValuesToShoot.motorPower(distance);
-        double newHood  = ValuesToShoot.servoPosition(distance);
+        double newMotor = ValuesToShoot.motorPower(distance, hive.getAlliance());
+        double newHood  = ValuesToShoot.servoPosition(distance, hive.getAlliance());
         if (!Double.isNaN(newMotor)) motorPotence = newMotor;
         if (!Double.isNaN(newHood))  targetHood = newHood;
 
@@ -397,10 +424,10 @@ public class RED extends OpMode {
         // Shooter | MidTake | Gate | Feeder
         if (!Shooting) timer.reset();   // timer conta desde que o shooter ligou
         shooter.Activate(Shooting, motorPotence);
-        midTake.followShooter(Shooting, motorPotence);
+        midTake.run(gateOpen());
         gate.ShooterIsWorking(gateOpen());
 
-        feeder.activate(Intake, Feeding, Shooting ? FEED_POWER_TIRO : 1);   // tiro mais lento   // tiro: só com o gate aberto; Intake = RB
+        feeder.activate(Intake, Feeding && (!Shooting || gateOpen()));   // tiro: só com o gate aberto; Intake = RB
         Flower();
         // Contador de bolas -> cor do indicador
         indicator.setColorBasedInNumber(sensor.CountBall(false, 35, 75, 2));

@@ -8,7 +8,7 @@ public class TurretConfig {
     public static double gearRatio = 44.0 / 12.0;  // reducao 4 e 5
 
     // >>> Variaveis de Ajuste <<<
-    public static double kP = 0.025;      // era 0.0179 (lenta); subir ate oscilar e voltar ~20%
+    public static double kP = 0.0178;      // era 0.0179 (lenta); subir ate oscilar e voltar ~20%
     public static double kD = 0.00061;   // amortece o erro de velocidade (alvo - turret)
     public static double kS = 0.0118;     // medir com a TurretTunning (potencia minima que move)
     public static double kV = 0.0014;   // ~ 1 / velocidade maxima da turret (graus/s)
@@ -18,7 +18,7 @@ public class TurretConfig {
 
     // ---------- Limites e zona morta ----------
 
-    public static double minDeg = -200, maxDeg = 200;
+    public static double minDeg = -180, maxDeg = 180;
 
     // 1 tick do encoder = ~0.68 graus; zona morta menor que isso faz a turret ficar "cacando"
     public static double deadbandDeg = 1.0;

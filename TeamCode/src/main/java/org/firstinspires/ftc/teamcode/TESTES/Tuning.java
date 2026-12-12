@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.TESTES;
 
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
@@ -31,6 +32,7 @@ import java.util.Locale;
  *
  * Os ganhos sao static: valem para o TeleOp ate reiniciar o app do robo.
  */
+@Disabled
 @TeleOp(name = "Tuning Shooter PIDF", group = "Testes")
 public class Tuning extends LinearOpMode {
 
@@ -95,7 +97,7 @@ public class Tuning extends LinearOpMode {
             // ---- mecanismos ----
             shooter.setPIDF(v[1], v[2], v[3], v[4]);
             shooter.Activate(ligado, v[0]);
-            midTake.followShooter(ligado, v[0]);
+            midTake.run(ligado);
             gate.ShooterIsWorking(gateAberto);
             feeder.activate(false, gamepad1.right_trigger > 0.5);
             if (ligado) hood.forceDown();
@@ -151,7 +153,7 @@ public class Tuning extends LinearOpMode {
         }
 
         shooter.Activate(false, 0);
-        midTake.followShooter(false, 0);
+        midTake.run(false);
         feeder.activate(false, false);
         gate.ShooterIsWorking(false);
         hood.stop();

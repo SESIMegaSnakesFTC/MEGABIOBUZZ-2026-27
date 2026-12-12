@@ -7,9 +7,9 @@ import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 
 public class MidTake {
 
-    // Mesmo eixo do shooter: so feedforward (P = D = 0). Com P proprio os dois PIDs brigam
-    // (encoders nunca batem 100%) e a velocidade trava; quem corrige o erro e o shooter.
-    public static double FOLLOW_P = 0, FOLLOW_D = 0, FOLLOW_F = 15.5;
+    // Fora da corrente do shooter: so transporta a bola, potencia fixa sem PID.
+    public static double POWER = 0.9;   // potencia bruta (sem PID, sem compensacao)
+    private boolean openLoop = false;
 
     private DcMotorEx midtake;
     private double lastTuneP = -1, lastTuneI = -1, lastTuneD = -1, lastTuneF = -1;
@@ -104,9 +104,10 @@ public class MidTake {
     /** Saída do motor para telemetria e ferramentas antigas. */
     public double getAssistPower(){ return midtake.getPower(); }
 
-    /** Segue o alvo do shooter em ticks/s. */
-    public void followShooter(boolean on, double shooterTarget){
-        Activate(on, FOLLOW_P, FOLLOW_F, 0, FOLLOW_D, shooterTarget);
+    /** Liga com potencia bruta (POWER) via setPower. */
+    public void run(boolean on){
+        // RUN_USING_ENCODER faria o setPower virar um PID de velocidade no hub
+        midtake.setPower(on ? POWER : 0);
     }
 
 }

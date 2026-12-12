@@ -48,7 +48,6 @@ public class INTERMEDIARE_RED extends OpMode {
     //SHOOTING
     private final boolean USING_LIMELIGHT = true;
     private final boolean CORRECT_ODO = true;
-    private final float TIME_GATE = 0.5f;
 
     private Follower follower;
 
@@ -183,7 +182,7 @@ public class INTERMEDIARE_RED extends OpMode {
                         autoPathAuto.velocidade(0.4),
 
 
-                        instant(this::OpenArmFlower),
+                        instant(this::CloseArmFlower),
                         autoPathAuto.goTo(HiveTracking.StartPose.RED_GARDEN, 3, AutoPathAuto.Heading.FIXO),
                         waitMs(3000),
                         instant(() -> Feeding = false),
@@ -201,38 +200,103 @@ public class INTERMEDIARE_RED extends OpMode {
 
                                 // TRUE: hive mexeu ou sem tag -> nao atira, segue para o flower
                                 sequential(
+
+                                        instant(this::CloseArmFlower),
+
+                                        //INDO
+                                        autoPathAuto.goTo(HiveTracking.StartPose.RED_UPFflower, 5, AutoPathAuto.Heading.GIRA_CEDO),
+                                        instant(this::OpenArmFlower),
+                                        waitMs(800),
+                                        parallel(
+
+                                                //PEGA FLOWER ATIRANDO
+                                                autoPathAuto.goTo(HiveTracking.StartPose.RED_UPGflowerAUTO, 3, AutoPathAuto.Heading.FIXO),
+                                                sequential(
+                                                        waitMs(500),
+                                                        atirar(6000)
+                                                )
+                                        ),
+
+                                        instant(() -> Feeding = true),
+                                        //SAINDO
+                                        instant(this::CloseArmFlower),
+                                        autoPathAuto.goTo(HiveTracking.StartPose.RED_UPFflower, 3, AutoPathAuto.Heading.FIXO),
+                                        instant(() -> Feeding = false),
+
+                                        //INDO PARA A FLOWER DO MEIO -> RED
+                                        parallel(
+                                                autoPathAuto.goTo(HiveTracking.StartPose.RED_MIDFflower, 5, AutoPathAuto.Heading.GIRA_NO_TRAJETO),
+                                                sequential(
+                                                        waitMs(700),
+                                                        instant(this::OpenArmFlower)
+                                                )
+                                        ),
+                                        parallel(
+                                                //PEGANDO FLOWER
+                                                autoPathAuto.goTo(HiveTracking.StartPose.RED_MIDGflowerAUTO,3, AutoPathAuto.Heading.FIXO),
+                                                instant(() -> Feeding = true)
+                                        ),
+                                        waitMs(3000),
+                                        instant(this::CloseArmFlower),
+                                        instant(() -> Feeding = false),
+                                        autoPathAuto.goTo(HiveTracking.StartPose.RED_MIDFflower, 4, AutoPathAuto.Heading.FIXO)
+
+                                        //PARK
+
+
                                 ),
                                 sequential(
                                         atirar(3000),
                                         parallel(
-                                                //PASSO 1
+                                                //FRENTE DA FLOR DO MEIO
                                                 autoPathAuto.goTo(HiveTracking.StartPose.RED_MIDFflower, 5, AutoPathAuto.Heading.GIRA_NO_TRAJETO),
+                                                instant(this::OpenArmFlower),
                                                 sequential(
                                                         waitMs(300),
                                                         instant(this::OpenArmFlower)
                                                 )
                                         ),
-                                        waitMs(500)
+                                        waitMs(500),
+                                        //ENTRA NA FLOWEER DO MEIO
+                                        parallel(
+                                                autoPathAuto.goTo(HiveTracking.StartPose.RED_MIDGflowerAUTO, 3, AutoPathAuto.Heading.FIXO),
+                                                    instant(()-> Feeding = true)
+                                        ),
+                                        waitMs(2500),
+                                        instant(this::CloseArmFlower),
+                                        parallel(
+                                                autoPathAuto.goTo(HiveTracking.StartPose.RED_MIDFflower, 5, AutoPathAuto.Heading.FIXO),
+                                                sequential(
+                                                        waitMs(1000),
+                                                        instant(() -> Feeding = false)
+                                                )
+                                        ),
+                                        autoPathAuto.goTo(HiveTracking.StartPose.RED_UPFflower, 5, AutoPathAuto.Heading.GIRA_CEDO),
+                                        instant(this::OpenArmFlower),
+                                        parallel(
+                                                autoPathAuto.goTo(HiveTracking.StartPose.RED_UPGflowerAUTO, 3, AutoPathAuto.Heading.FIXO),
+                                                sequential(
+                                                        waitMs(500),
+                                                        atirar(5000)
+                                                )
+                                        ),
+                                        instant(() -> Feeding = true),
+                                        instant(this::CloseArmFlower),
+                                        autoPathAuto.goTo(HiveTracking.StartPose.RED_UPFflower, 4, AutoPathAuto.Heading.FIXO),
+                                        waitMs(500),
+                                        instant(() -> Feeding = false)
+
+                                        //PARK
+
+
                                 )
                         ),
 
-                        autoPathAuto.velocidade(0.4),
-                        autoPathAuto.goTo(HiveTracking.StartPose.RED_MIDGflowerAUTO, 5, AutoPathAuto.Heading.FIXO),
-                        instant(() -> Feeding = true),
-                        waitMs(2800),
-                        instant(() -> {Feeding = false; CloseArmFlower();}),
-                        autoPathAuto.goTo(HiveTracking.StartPose.RED_MIDFflower, 5, AutoPathAuto.Heading.FIXO),
-                        autoPathAuto.velocidade(0.8),
-                        autoPathAuto.goTo(HiveTracking.StartPose.RED_LEFT_DOWN_CORNER, 5, AutoPathAuto.Heading.FIXO),
-                        autoPathAuto.goTo(HiveTracking.StartPose.RED_DOWNAUTO, 5, AutoPathAuto.Heading.FIXO),
-                        // espera a tag por no max 1.5 s, senao atira mesmo assim
-                        SeeingTag(0.8),
-                        atirar(3000),
-                        autoPathAuto.goTo(HiveTracking.StartPose.RED_LEFT_DOWN_CORNER, 5, AutoPathAuto.Heading.FIXO),
                         parallel(
                                 autoPathAuto.goTo(HiveTracking.StartPose.RED_PARK, 10, AutoPathAuto.Heading.FIXO),
                                 instant(() -> turretHome = true)
                         )
+
                 )
         );
     }
@@ -361,13 +425,14 @@ public class INTERMEDIARE_RED extends OpMode {
     /** Espera o gate, alimenta por "ms" e encerra o tiro. */
     private Command atirar(double ms){
         return sequential(
-                instant(() -> {Shooting = true; Feeding = true;}),
+                instant(() -> Shooting = true),
                 waitUntil(this::gateOpen),
+                instant(() -> Feeding=true),
                 waitMs(1500),
                 instant(() -> {Intake = true; Feeding = false;}),
                 waitMs(100),
                 instant(() -> {Feeding = true; Intake = false;}),
-                waitMs(ms-1700),
+                waitMs(ms-2000),
                 fimTiro()
         );
     }
@@ -386,8 +451,9 @@ public class INTERMEDIARE_RED extends OpMode {
         );
     }
 
+    /** Shooter liga; depois de 2,5 s abre o gate e libera feeder e midTake. */
     private boolean gateOpen(){
-        return Shooting && timer.seconds() > TIME_GATE;
+        return Shooting && timer.seconds() > 2.5;
     }
 
 
@@ -443,8 +509,8 @@ public class INTERMEDIARE_RED extends OpMode {
 
         // Valores de tiro (segura o último válido)
         double distance = hive.distanceFromTurretToHive(x, y, head); // horizontal, odometria (chave do ValuesToShoot)
-        double newMotor = ValuesToShoot.motorPower(distance);
-        double newHood  = ValuesToShoot.servoPosition(distance);
+        double newMotor = ValuesToShoot.motorPower(distance, hive.getAlliance());
+        double newHood  = ValuesToShoot.servoPosition(distance, hive.getAlliance());
         if (!Double.isNaN(newMotor)) motorPotence = newMotor;
         if (!Double.isNaN(newHood))  targetHood = newHood;
 
@@ -458,10 +524,10 @@ public class INTERMEDIARE_RED extends OpMode {
         // Shooter | MidTake | Gate | Feeder
         if (!Shooting) timer.reset();   // timer conta desde que o shooter ligou
         shooter.Activate(Shooting, motorPotence);
-        midTake.followShooter(Shooting, motorPotence);
+        midTake.run(gateOpen());
         gate.ShooterIsWorking(gateOpen());
 
-        feeder.activate(Intake, Feeding);   // tiro: só com o gate aberto; Intake = RB
+        feeder.activate(Intake, Feeding && (!Shooting || gateOpen()));   // tiro: só com o gate aberto; Intake = RB
         Flower();
         // Contador de bolas -> cor do indicador
         indicator.setColorBasedInNumber(sensor.CountBall(false, 35, 75, 2));

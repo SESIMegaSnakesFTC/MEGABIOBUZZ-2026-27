@@ -1,9 +1,12 @@
 package org.firstinspires.ftc.teamcode.Mech.Servos.ToTurret;
 
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.CRServo;
 
+
+@Disabled
 @TeleOp(name = "Teste kS")
 public class TestingAtritServo extends LinearOpMode {
     @Override

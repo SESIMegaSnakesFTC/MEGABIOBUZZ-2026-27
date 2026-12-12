@@ -17,19 +17,24 @@ import java.util.Locale;
  *
  *   gamepad1 ^ v ... P        gamepad1 < > ... F
  *   gamepad2 ^ v ... D        gamepad2 < > ... ALVO (ticks/s)
- *   P e D: so no shooter. F: shooter e midTake (midTake so empurra, nao corrige, senao brigam).
+ *   P e D: so no shooter. F: shooter e midTake (midTake usa P baixo + alvo +50, ver MidTake).
  *   A .............. liga / desliga os dois
  *   X .............. abre / fecha o gate     RT (segurar) ... feeder
  *   B .............. liga / desliga o midTake (testar o shooter sozinho)
  *
  * Roteiro: F ate a velocidade parada ficar no alvo, P ate recuperar rapido do tiro
  * sem oscilar, D para cortar o tranco. Menor "Queda" e "Oscil." = melhor.
- * Os ganhos sao static: valem para o TeleOp ate reiniciar o app do robo.
+ * Os ganhos sao static: valem para o  if (!openLoop){
+            midtake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+            openLoop = true;
+        }TeleOp ate reiniciar o app do robo.
  */
-@TeleOp(name = "Tuning Shooter 67", group = "Testes")
+
+@TeleOp(name = "Tuning Shooter ", group = "Testes")
 public class TuningShooterMidTake extends LinearOpMode {
 
-    private double PASSO_P = 1, PASSO_D = 0, PASSO_F = 0, PASSO_ALVO = 0;
+    // passo zero = a setinha nao faz nada
+    private static final double PASSO_P = 1, PASSO_D = 0.5, PASSO_F = 0.5, PASSO_ALVO = 100;
 
     /** Estatistica de um motor em janelas de 1 s. */
     private static class Medida {
@@ -38,6 +43,7 @@ public class TuningShooterMidTake extends LinearOpMode {
         double oscilacao = Double.NaN, queda = Double.NaN;
 
         void add(double vel) {
+            vel = Math.abs(vel);   // encoder le negativo; sem abs a "Queda" saia 3400
             soma += vel;
             soma2 += vel * vel;
             min = Math.min(min, vel);
@@ -71,9 +77,8 @@ public class TuningShooterMidTake extends LinearOpMode {
         gate.init(hardwareMap);
         hood.init(hardwareMap);
 
-        // mesmos valores para os dois motores
         double p = Shooter.kP, d = Shooter.kD, f = Shooter.kF;
-        double alvo = 1295;
+        double alvo = 1095;   // tuning 12/12 (2346 rpm)
         boolean ligado = false, gateAberto = false, comMidTake = true;
 
         boolean lA = false, lX = false, lB = false;
@@ -114,11 +119,10 @@ public class TuningShooterMidTake extends LinearOpMode {
 
             // ---- mecanismos (Activate so reenvia PIDF quando muda) ----
             shooter.setPIDF(p, Shooter.kI, d, f);
-            MidTake.FOLLOW_F = f;   // midTake: P e D ficam 0 (ver MidTake)
             shooter.Activate(ligado, alvo);
-            midTake.followShooter(ligado && comMidTake, alvo);
+            midTake.run(ligado && comMidTake);
             gate.ShooterIsWorking(gateAberto);
-            feeder.activate(false, gamepad1.right_trigger > 0.5);
+            feeder.activate(false, gamepad1.right_bumper);
             if (ligado) hood.forceDown();
 
             // ---- medicao ----
@@ -137,9 +141,10 @@ public class TuningShooterMidTake extends LinearOpMode {
             // ---- telemetria ----
             telemetry.addData("Ligado (A) / MidTake (B)", "%s / %s", ligado ? "SIM" : "nao", comMidTake ? "junto" : "DESLIGADO");
             telemetry.addData("ALVO", "%.0f ticks/s (%.0f RPM)", alvo, Shooter.ticksToRpm(alvo));
-            telemetry.addData("P / D (shooter) | F (os dois)", "%.2f / %.2f | %.3f", p, d, f);
+            telemetry.addData("P / D / F (shooter)", "%.2f / %.2f | %.3f", p, d, f);
             telemetry.addLine(String.format(Locale.US, "         %8s %8s", "SHOOTER", "MIDTAKE"));
             telemetry.addLine(String.format(Locale.US, "Vel      %8.0f %8.0f", velSh, velMt));
+            telemetry.addLine(String.format(Locale.US, "RPM      %8.0f %8.0f", Shooter.ticksToRpm(velSh), Shooter.ticksToRpm(velMt)));
             telemetry.addLine(String.format(Locale.US, "Potencia %8.2f %8.2f", shooter.getControlPower(), midTake.getAssistPower()));
             telemetry.addLine(String.format(Locale.US, "Corrente %8.2f %8.2f A", shooter.getCurrentAmps(), midTake.getCurrentAmps()));
             telemetry.addLine(String.format(Locale.US, "Oscil.   %8.1f %8.1f", mSh.oscilacao, mMt.oscilacao));
@@ -149,12 +154,11 @@ public class TuningShooterMidTake extends LinearOpMode {
                     gateAberto ? "ABERTO" : "fechado", gamepad1.right_trigger > 0.5 ? "ATIRANDO" : "parado");
             telemetry.addLine("------------- COPIAR -------------");
             telemetry.addLine(String.format(Locale.US, "kP = %.2f, kD = %.2f, kF = %.3f;", p, d, f));
-            telemetry.addLine(String.format(Locale.US, "FOLLOW_F = %.3f;", f));
             telemetry.update();
         }
 
         shooter.Activate(false, 0);
-        midTake.followShooter(false, 0);
+        midTake.run(false);
         feeder.activate(false, false);
         gate.ShooterIsWorking(false);
         hood.stop();

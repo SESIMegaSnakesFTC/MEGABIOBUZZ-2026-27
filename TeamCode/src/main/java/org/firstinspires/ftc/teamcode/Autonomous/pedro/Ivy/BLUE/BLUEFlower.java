@@ -50,7 +50,6 @@ public class BLUEFlower extends OpMode {
     //SHOOTING
     private final boolean USING_LIMELIGHT = true;
     private boolean CORRECT_ODO = false;
-    private final float TIME_GATE = 1f;
 
     private Follower follower;
 
@@ -165,9 +164,16 @@ public class BLUEFlower extends OpMode {
         // Atira 3 s -> vai ao garden com o feeder girando -> estaciona
         schedule(
                 sequential(
-                        SeeingTag(3),
-                        atirar(5000),
                         autoPathAuto.goTo(HiveTracking.StartPose.BLUE_DWNFflower, 8, AutoPathAuto.Heading.FIXO),
+                        instant(this::OpenArmFlower),   // abaixa o braco da flower
+                        autoPathAuto.goTo(HiveTracking.StartPose.BLUE_DWNGflower, 3, AutoPathAuto.Heading.GIRA_CEDO),
+                        // espera tag e atira; 7,5 s = desiste do tiro
+                        race(
+                                sequential(waitUntil(this::SeeingTag), atirar(6000)),
+                                waitMs(7500)
+                        ),
+                        // race cancela o atirar no meio: desliga tiro e sobe o braco antes de estacionar
+                        instant(() -> { Shooting = false; Feeding = false; Intake = false; CloseArmFlower(); }),
                         parallel(
                                 autoPathAuto.goTo(HiveTracking.StartPose.BLUE_PARK, 8, AutoPathAuto.Heading.FIXO),
                                 instant(() -> turretHome = true)
@@ -244,8 +250,9 @@ public class BLUEFlower extends OpMode {
         );
     }
 
+    /** Shooter liga; depois de 2,5 s abre o gate e libera feeder e midTake. */
     private boolean gateOpen(){
-        return Shooting && timer.seconds() > TIME_GATE;
+        return Shooting && timer.seconds() > 2.5;
     }
 
 
@@ -301,8 +308,8 @@ public class BLUEFlower extends OpMode {
 
         // Valores de tiro (segura o último válido)
         double distance = hive.distanceFromTurretToHive(x, y, head); // horizontal, odometria (chave do ValuesToShoot)
-        double newMotor = ValuesToShoot.motorPower(distance);
-        double newHood  = ValuesToShoot.servoPosition(distance);
+        double newMotor = ValuesToShoot.motorPower(distance, hive.getAlliance());
+        double newHood  = ValuesToShoot.servoPosition(distance, hive.getAlliance());
         if (!Double.isNaN(newMotor)) motorPotence = newMotor;
         if (!Double.isNaN(newHood))  targetHood = newHood;
 
@@ -313,11 +320,11 @@ public class BLUEFlower extends OpMode {
         // Shooter | MidTake | Gate | Feeder
         if (!Shooting) timer.reset();   // timer conta desde que o shooter ligou
         shooter.Activate(Shooting, motorPotence);
-        midTake.followShooter(Shooting, motorPotence);
+        midTake.run(gateOpen());
         gate.ShooterIsWorking(gateOpen());
         Rightramp.Position(OpenRamp);
         Leftramp.Position(OpenRamp);
-        feeder.activate(false, Feeding);   // tiro: só com o gate aberto; Intake = RB
+        feeder.activate(false, Feeding && (!Shooting || gateOpen()));   // tiro: só com o gate aberto; Intake = RB
 
         // Contador de bolas -> cor do indicador
         indicator.setColorBasedInNumber(sensor.CountBall(false, 35, 75, 2));

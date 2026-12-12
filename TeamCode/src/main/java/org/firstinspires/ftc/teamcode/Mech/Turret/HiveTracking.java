@@ -30,13 +30,15 @@ public class HiveTracking {
 
         //RED
         RED_DOWN(Alliance.RED, 62.0, 8.0, 90.0),
+        RED_DOWNTELE(Alliance.RED, 62.0, 8.0, 90.0),
         RED_DOWNAUTO(Alliance.RED, 62.7, 8, 180),
-        RED_UP(Alliance.RED, 62.0, 137.5, 90.0),
+        RED_UP(Alliance.RED, 62.0, 136, -180.0),
 
 
         //BLUE
-        BLUE_DOWN(Alliance.BLUE, 83.0, 8.0, 90.0),
-        BLUE_DOWNAUTO(Alliance.BLUE, 82.0, 8.0, 0),
+        BLUE_DOWN(Alliance.BLUE, 70.0, 8.0, -90.0),
+        BLUE_DOWNTELE(Alliance.BLUE, 70.0, 8.0, 90.0),
+        BLUE_DOWNAUTO(Alliance.BLUE, 82.0, 8.0, 90),
         BLUE_UP(Alliance.BLUE, 86.0, 137.5, 90.0),
         BLUE_UPAUTO(Alliance.BLUE, 79, 133, 0),
 
@@ -55,12 +57,12 @@ public class HiveTracking {
         RED_Dshoot(Alliance.RED, 56, 13, 90),
 
         //FLOWER
-        RED_MIDFflower(Alliance.RED, 22.5, 47.5, 180),
+        RED_MIDFflower(Alliance.RED, 22.57, 48.5, 180),
         RED_MIDGflower(Alliance.RED, 12.5, 46.5, 180),
-        RED_MIDGflowerAUTO(Alliance.RED, 10, 46.5, 180),
+        RED_MIDGflowerAUTO(Alliance.RED, 21.5, 46.5, 180),
         RED_UPFflower (Alliance.RED, 46.7, 118.5, 90),
-        RED_UPGflower (Alliance.RED, 46.7, 132, 90),
-        RED_UPGflowerAUTO (Alliance.RED, 46.7, 136.2, 90),
+        RED_UPGflower (Alliance.RED, 46.7, 121.156, 90),
+        RED_UPGflowerAUTO (Alliance.RED, 46.7, 144-22.57, 90),
 
         //==========================================
 
@@ -73,7 +75,7 @@ public class HiveTracking {
         BLUE_MIDGflower (Alliance.BLUE, 128, 94.7, 0),
         BLUE_DWNFflower (Alliance.BLUE, 94.5, 22.7, -90),
         BLUE_DWNFflowerAUTO (Alliance.BLUE, 92, 22.7, -90),
-        BLUE_DWNGflower (Alliance.BLUE, 94.5, 9.2, -90),
+        BLUE_DWNGflower (Alliance.BLUE, 94.5, 22.57, -90),
         BLUE_MIDGflowerAUTO (Alliance.BLUE, 130.5, 94.7, 0), // shortcut: espelhado do RED (G + 2.5 in), medir
 
 
