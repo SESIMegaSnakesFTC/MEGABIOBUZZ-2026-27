@@ -4,7 +4,7 @@ import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import org.firstinspires.ftc.teamcode.Mech.MainMech.LimeLight;
-import org.firstinspires.ftc.teamcode.Mech.TurnOn_TurnOff;
+import org.firstinspires.ftc.teamcode.Mech.SecondaryMech.TurnOn_TurnOff;
 
 @TeleOp(name = "TrackingServo", group = "TeleOp")
 public class TrackingTurretServo extends LinearOpMode {

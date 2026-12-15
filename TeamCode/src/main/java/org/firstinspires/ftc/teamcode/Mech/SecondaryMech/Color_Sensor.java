@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.Mech;
+package org.firstinspires.ftc.teamcode.Mech.SecondaryMech;
 
 import com.qualcomm.hardware.rev.RevColorSensorV3;
 import com.qualcomm.robotcore.hardware.HardwareMap;

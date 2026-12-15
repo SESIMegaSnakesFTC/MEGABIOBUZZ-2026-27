@@ -4,7 +4,7 @@ import com.pedropathing.revhub.drivetrains.Mecanum;
 import com.pedropathing.tuning.autotune.Procedure;
 import com.pedropathing.tuning.autotune.Tuner;
 import com.pedropathing.algorithm.Foresight;
-import org.firstinspires.ftc.teamcode.Mech.PinpointConf;
+import org.firstinspires.ftc.teamcode.Mech.SecondaryMech.PinpointConf;
 import org.firstinspires.ftc.teamcode.Autonomous.pedro.procedures.ForesightTuner;
 import org.firstinspires.ftc.teamcode.Autonomous.pedro.procedures.MecanumTuner;
 import org.firstinspires.ftc.teamcode.Autonomous.pedro.procedures.PinpointTuner;
