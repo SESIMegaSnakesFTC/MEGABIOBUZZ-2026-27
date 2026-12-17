@@ -2,7 +2,8 @@ package org.firstinspires.ftc.teamcode.Mech.Servos;
 
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.PwmControl;
-import com.qualcomm.robotcore.hardware.ServoImplEx;
+import com.qualcomm.robotcore.hardware.Servo;
+
 
 
 public class GateServo {
@@ -10,34 +11,27 @@ public class GateServo {
     // >>> Testing <<<
 
     //Has to be another class
-    double openPos   = 0;
-    double closedPos = 1;
-    private ServoImplEx gateServo;
+    double openPos   = 0.7;
+    double closedPos = 0;
+
+    private boolean GateOpen = false;
+    private Servo gateServo;
 
     public void init(HardwareMap hardwareMap){
 
-        gateServo = hardwareMap.get(ServoImplEx.class, "gateServo");
-        // servo linear goBILDA: fora dessa faixa ele ignora o pulso
-        gateServo.setPwmRange(new PwmControl.PwmRange(1100, 2100));
-
+        gateServo = hardwareMap.get(Servo.class, "gateServo");
+        gateServo.setPosition(closedPos);
 
     }
     public void ShooterIsWorking(boolean shooterON){
         // >>> Chamar junto com o shooter <<<
-        gateServo.setPosition(shooterON ? openPos : closedPos);
 
+        gateServo.setPosition(shooterON ? openPos : closedPos);
+        GateOpen = shooterON;
     }
 
-
-   /* public void Potence(boolean on, double time, boolean reverse){
-        if (on && time < 2){
-
-            if (reverse) gateServo.setPower(-1);
-            else gateServo.setPower(1);
-
-        }
-        else gateServo.setPower(0);
-
-    }*/
+    public boolean gateOpen(){
+        return GateOpen;
+    }
 
 }
