@@ -1,10 +1,10 @@
 package org.firstinspires.ftc.teamcode.Autonomous.pedro;
 
 import com.pedropathing.revhub.drivetrains.Mecanum;
+import com.pedropathing.revhub.localizers.PinpointLocalizer;
 import com.pedropathing.tuning.autotune.Procedure;
 import com.pedropathing.tuning.autotune.Tuner;
 import com.pedropathing.algorithm.Foresight;
-import org.firstinspires.ftc.teamcode.Mech.PinpointConf;
 import org.firstinspires.ftc.teamcode.Autonomous.pedro.procedures.ForesightTuner;
 import org.firstinspires.ftc.teamcode.Autonomous.pedro.procedures.MecanumTuner;
 import org.firstinspires.ftc.teamcode.Autonomous.pedro.procedures.PinpointTuner;
@@ -24,7 +24,7 @@ public class Tuning {
     @Tuner
     public static Procedure foresightTuner() {
         return new ForesightTuner(
-                hardwareMap -> PinpointConf.create(hardwareMap),
+                hardwareMap -> new PinpointLocalizer(hardwareMap, Constants.localizerConfig),
                 hardwareMap -> new Mecanum(hardwareMap, Constants.drivetrainConfig)
         );
     }
@@ -32,7 +32,7 @@ public class Tuning {
     public static Procedure tests() {
         return new Tests(
                 hardwareMap -> new Mecanum(hardwareMap, Constants.drivetrainConfig),
-                hardwareMap -> PinpointConf.create(hardwareMap),
+                hardwareMap -> new PinpointLocalizer(hardwareMap, Constants.localizerConfig),
                 () -> new Foresight(Constants.foresightConfig)
         );
     }
