@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Replay de partida — Mega Snakes</title>
+<style>
+  :root { --bg:#12151c; --pn:#1b2030; --bd:#2b3248; --tx:#e6e9f2; --mu:#8b93ad;
+          --odo:#4da3ff; --pose:#ffb347; --ok:#4ade80; --bad:#f87171; }
+  * { box-sizing: border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; background:var(--bg); color:var(--tx); font:14px/1.4 system-ui,sans-serif; }
+  header { display:flex; gap:12px; align-items:center; padding:10px 16px; border-bottom:1px solid var(--bd); flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0 8px 0 0; }
+  button, select, label.btn { background:var(--pn); color:var(--tx); border:1px solid var(--bd); border-radius:6px; padding:6px 12px; cursor:pointer; font:inherit; }
+  button:hover, label.btn:hover { border-color:var(--pose); }
+  input[type=file] { display:none; }
+  #info { color:var(--mu); font-size:13px; }
+  main { display:grid; grid-template-columns: minmax(300px,520px) 1fr; gap:14px; padding:14px 16px; }
+  @media (max-width:900px){ main { grid-template-columns:1fr; } }
+  .card { background:var(--pn); border:1px solid var(--bd); border-radius:8px; padding:10px; }
+  .card h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--mu); margin:0 0 8px; }
+  canvas { display:block; width:100%; }
+  #field { aspect-ratio:1; background:#0d1017; border-radius:4px; }
+  .chart { height:130px; cursor:crosshair; }
+  .ctl { display:flex; gap:10px; align-items:center; margin-top:10px; flex-wrap:wrap; }
+  .ctl input[type=range] { flex:1; min-width:140px; }
+  .opts { display:flex; gap:14px; flex-wrap:wrap; margin-top:8px; color:var(--mu); font-size:13px; }
+  .opts label { cursor:pointer; user-select:none; }
+  #vals { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:4px 14px; font-variant-numeric:tabular-nums; }
+  #vals div { display:flex; justify-content:space-between; gap:8px; border-bottom:1px solid var(--bd); padding:2px 0; }
+  #vals span:first-child { color:var(--mu); }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
+  .chip { padding:2px 10px; border-radius:99px; font-size:12px; background:#262c40; color:var(--mu); }
+  .chip.on { background:#14532d; color:var(--ok); }
+  .chip.warn { background:#5b2121; color:var(--bad); }
+  #drop { border:2px dashed var(--bd); border-radius:10px; padding:40px; text-align:center; color:var(--mu); margin:14px 16px; }
+  #drop.over { border-color:var(--pose); color:var(--tx); }
+  .legend { display:flex; gap:14px; font-size:12px; color:var(--mu); margin-bottom:4px; flex-wrap:wrap; }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; vertical-align:-1px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🐍 Replay de partida</h1>
+  <label class="btn">Abrir CSV<input type="file" id="file" accept=".csv,text/csv"></label>
+  <span id="info">Nenhum arquivo carregado.</span>
+</header>
+
+<div id="drop">Arraste aqui o CSV de <code>/sdcard/FIRST/logs/</code> (ou use “Abrir CSV”).</div>
+
+<main id="app" hidden>
+  <section class="card">
+    <h2>Campo (144 × 144 pol)</h2>
+    <canvas id="field"></canvas>
+    <div class="ctl">
+      <button id="play">▶ Play</button>
+      <select id="speed">
+        <option value="0.1">0,1×</option><option value="0.25">0,25×</option>
+        <option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option>
+      </select>
+      <input type="range" id="scrub" min="0" max="1000" value="0">
+      <span id="clock" style="font-variant-numeric:tabular-nums">0.00 s</span>
+    </div>
+    <div class="opts">
+      <label><input type="checkbox" id="oOdo" checked> rastro Pinpoint</label>
+      <label><input type="checkbox" id="oPose" checked> rastro corrigido</label>
+      <label><input type="checkbox" id="oCorr" checked> correções da Limelight</label>
+      <label><input type="checkbox" id="oFlip"> inverter sentido da turret</label>
+    </div>
+  </section>
+
+  <div style="display:grid; gap:14px; align-content:start">
+    <section class="card">
+      <h2>Agora</h2>
+      <div class="chips" id="chips"></div>
+      <div id="vals"></div>
+    </section>
+    <section class="card">
+      <h2>Shooter (ticks/s)</h2>
+      <div class="legend"><span><i style="background:#ffb347"></i>alvo</span><span><i style="background:#4da3ff"></i>medido</span><span><i style="background:#2f3a5a"></i>shooter ligado</span></div>
+      <canvas class="chart" id="cSh"></canvas>
+    </section>
+    <section class="card">
+      <h2>Turret (graus)</h2>
+      <div class="legend"><span><i style="background:#ffb347"></i>alvo</span><span><i style="background:#4da3ff"></i>medido</span></div>
+      <canvas class="chart" id="cTu"></canvas>
+    </section>
+    <section class="card">
+      <h2>Bateria (V) e tempo de loop (ms)</h2>
+      <div class="legend"><span><i style="background:#4ade80"></i>bateria</span><span><i style="background:#f87171"></i>loop</span></div>
+      <canvas class="chart" id="cBa"></canvas>
+    </section>
+  </div>
+</main>
+
+<script>
+"use strict";
+// ---------- estado ----------
+let D = null;            // {cols, n, t:[], num:{col:[]}, str:{col:[]}}
+let T = 0;               // duração (ms)
+let cur = 0;             // tempo atual (ms)
+let playing = false, lastFrame = 0;
+const $ = id => document.getElementById(id);
+const ROBOT = 18;        // lado do robô em polegadas (limite FTC)
+
+// ---------- CSV ----------
+function parseCSV(text) {
+  const lines = text.replace(/\r/g, "").split("\n").filter(l => l.length);
+  const cols = lines[0].split(",");
+  const n = lines.length - 1;
+  const raw = cols.map(() => new Array(n));
+  for (let i = 0; i < n; i++) {
+    const p = lines[i + 1].split(",");
+    for (let c = 0; c < cols.length; c++) raw[c][i] = p[c] === undefined ? "" : p[c];
+  }
+  const num = {}, str = {};
+  cols.forEach((name, c) => {
+    const nums = raw[c].map(parseFloat);
+    const isNum = raw[c].every((s, i) => s === "" || s === "NaN" || !isNaN(nums[i]));
+    if (isNum) num[name] = nums.map(v => (v === undefined ? NaN : v));
+    else str[name] = raw[c];
+  });
+  if (!num.t_ms) throw new Error("coluna t_ms não encontrada");
+  return { cols, n, t: num.t_ms, num, str };
+}
+
+function load(text, name) {
+  D = parseCSV(text);
+  T = D.t[D.n - 1] || 1;
+  const avg = D.n > 1 ? (T / (D.n - 1)) : 0;
+  $("info").textContent = `${name} — ${D.n} linhas, ${(T / 1000).toFixed(1)} s, ~${avg.toFixed(0)} ms/loop`;
+  $("drop").hidden = true; $("app").hidden = false;
+  cur = 0; playing = false; $("play").textContent = "▶ Play";
+  sizeAll(); draw();
+}
+
+// ---------- amostragem ----------
+function idxAt(t) {                      // maior i com t[i] <= t
+  let lo = 0, hi = D.n - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (D.t[m] <= t) lo = m; else hi = m - 1; }
+  return lo;
+}
+function lerp(col, t) {
+  const a = D.num[col]; if (!a) return NaN;
+  const i = idxAt(t), j = Math.min(i + 1, D.n - 1);
+  if (i === j) return a[i];
+  const u = (t - D.t[i]) / (D.t[j] - D.t[i] || 1);
+  return a[i] + (a[j] - a[i]) * u;
+}
+function lerpAng(col, t) {               // graus, com volta em ±180
+  const a = D.num[col]; if (!a) return NaN;
+  const i = idxAt(t), j = Math.min(i + 1, D.n - 1);
+  let d = a[j] - a[i]; d = ((d + 540) % 360) - 180;
+  const u = (t - D.t[i]) / (D.t[j] - D.t[i] || 1);
+  return a[i] + d * u;
+}
+
+// ---------- campo ----------
+const F = $("field"), fx = F.getContext("2d");
+function sizeCanvas(cv) {
+  const r = cv.getBoundingClientRect(), k = window.devicePixelRatio || 1;
+  cv.width = Math.max(1, Math.round(r.width * k)); cv.height = Math.max(1, Math.round(r.height * k));
+  return k;
+}
+function sizeAll() { [F, $("cSh"), $("cTu"), $("cBa")].forEach(sizeCanvas); }
+window.addEventListener("resize", () => { if (D) { sizeAll(); draw(); } });
+
+function drawField() {
+  const W = F.width, s = W / 144;
+  fx.setTransform(1, 0, 0, 1, 0, 0);
+  fx.clearRect(0, 0, W, W);
+  fx.strokeStyle = "#232a3d"; fx.lineWidth = 1; fx.fillStyle = "#5b6483"; fx.font = `${Math.round(W / 45)}px sans-serif`;
+  for (let v = 0; v <= 144; v += 24) {
+    fx.beginPath(); fx.moveTo(v * s, 0); fx.lineTo(v * s, W); fx.moveTo(0, v * s); fx.lineTo(W, v * s); fx.stroke();
+    if (v > 0 && v < 144) { fx.fillText(v, v * s + 3, W - 4); fx.fillText(v, 3, W - v * s - 3); }
+  }
+  fx.strokeStyle = "#3a4466"; fx.lineWidth = 2; fx.strokeRect(1, 1, W - 2, W - 2);
+  const P = (x, y) => [x * s, (144 - y) * s];
+
+  const trail = (xc, yc, color) => {
+    const xs = D.num[xc], ys = D.num[yc]; if (!xs || !ys) return;
+    const end = idxAt(cur);
+    fx.strokeStyle = color; fx.lineWidth = 2; fx.beginPath();
+    let started = false;
+    for (let i = 0; i <= end; i++) {
+      if (isNaN(xs[i]) || isNaN(ys[i])) continue;
+      const [px, py] = P(xs[i], ys[i]);
+      if (!started) { fx.moveTo(px, py); started = true; } else fx.lineTo(px, py);
+    }
+    fx.stroke();
+  };
+  if ($("oOdo").checked) trail("odo_x", "odo_y", "#4da3ff99");
+  if ($("oPose").checked) trail("pose_x", "pose_y", "#ffb347cc");
+
+  // marcadores: loop em que a Limelight mexeu na pose (pose != odo)
+  if ($("oCorr").checked && D.num.odo_x && D.num.pose_x) {
+    const end = idxAt(cur);
+    for (let i = 0; i <= end; i++) {
+      const d = Math.hypot(D.num.pose_x[i] - D.num.odo_x[i], D.num.pose_y[i] - D.num.odo_y[i]);
+      if (d > 0.3) {
+        const [ax, ay] = P(D.num.odo_x[i], D.num.odo_y[i]), [bx, by] = P(D.num.pose_x[i], D.num.pose_y[i]);
+        fx.strokeStyle = "#f87171"; fx.lineWidth = 2; fx.beginPath(); fx.moveTo(ax, ay); fx.lineTo(bx, by); fx.stroke();
+        fx.fillStyle = "#f87171"; fx.beginPath(); fx.arc(bx, by, 4, 0, 7); fx.fill();
+      }
+    }
+  }
+
+  // robô (usa a pose corrigida; se não houver, a do Pinpoint)
+  const hasPose = !!D.num.pose_x;
+  const x = lerp(hasPose ? "pose_x" : "odo_x", cur), y = lerp(hasPose ? "pose_y" : "odo_y", cur);
+  const h = lerpAng(hasPose ? "pose_h" : "odo_h", cur) * Math.PI / 180;
+  if (isNaN(x) || isNaN(y)) return;
+  const [cx, cy] = P(x, y);
+  fx.save(); fx.translate(cx, cy); fx.rotate(-h);       // y do canvas é invertido
+  fx.fillStyle = "#ffb34733"; fx.strokeStyle = "#ffb347"; fx.lineWidth = 2;
+  fx.fillRect(-ROBOT / 2 * s, -ROBOT / 2 * s, ROBOT * s, ROBOT * s);
+  fx.strokeRect(-ROBOT / 2 * s, -ROBOT / 2 * s, ROBOT * s, ROBOT * s);
+  fx.beginPath(); fx.moveTo(ROBOT / 2 * s, -ROBOT / 2 * s); fx.lineTo(ROBOT / 2 * s + 6, 0); fx.lineTo(ROBOT / 2 * s, ROBOT / 2 * s); fx.stroke();
+  fx.restore();
+
+  // turret: seta no ângulo heading + turret_deg
+  const td = lerp("turret_deg", cur);
+  if (!isNaN(td)) {
+    const a = h + (($("oFlip").checked ? -1 : 1) * td) * Math.PI / 180;
+    fx.strokeStyle = "#4ade80"; fx.lineWidth = 3; fx.beginPath();
+    fx.moveTo(cx, cy); fx.lineTo(cx + Math.cos(a) * 16 * s, cy - Math.sin(a) * 16 * s); fx.stroke();
+    fx.fillStyle = "#4ade80"; fx.beginPath(); fx.arc(cx, cy, 4, 0, 7); fx.fill();
+  }
+}
+
+// ---------- gráficos ----------
+function drawChart(cv, series, opts = {}) {
+  const k = window.devicePixelRatio || 1, W = cv.width, H = cv.height, c = cv.getContext("2d");
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
+  const padL = 46 * k, padR = 40 * k, padT = 6 * k, padB = 16 * k;
+  const X = t => padL + (t / T) * (W - padL - padR);
+  const left = series.filter(s => !s.right), right = series.filter(s => s.right);
+  const range = list => {
+    let lo = Infinity, hi = -Infinity;
+    list.forEach(s => (D.num[s.key] || []).forEach(v => { if (!isNaN(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }));
+    if (!isFinite(lo)) return [0, 1];
+    if (hi - lo < 1e-6) { lo -= 1; hi += 1; }
+    const m = (hi - lo) * 0.06; return [lo - m, hi + m];
+  };
+  const [l0, l1] = range(left), [r0, r1] = range(right);
+  const YL = v => H - padB - ((v - l0) / (l1 - l0)) * (H - padT - padB);
+  const YR = v => H - padB - ((v - r0) / (r1 - r0)) * (H - padT - padB);
+
+  // faixas (ex.: shooter ligado)
+  if (opts.shade && D.num[opts.shade]) {
+    c.fillStyle = "#2f3a5a"; const a = D.num[opts.shade]; let st = -1;
+    for (let i = 0; i < D.n; i++) {
+      if (a[i] > 0.5 && st < 0) st = i;
+      if ((a[i] <= 0.5 || i === D.n - 1) && st >= 0) { c.fillRect(X(D.t[st]), padT, X(D.t[i]) - X(D.t[st]), H - padT - padB); st = -1; }
+    }
+  }
+  // eixos
+  c.strokeStyle = "#2b3248"; c.fillStyle = "#8b93ad"; c.lineWidth = 1; c.font = `${11 * k}px sans-serif`;
+  for (let g = 0; g <= 4; g++) {
+    const v = l0 + (l1 - l0) * g / 4, y = YL(v);
+    c.beginPath(); c.moveTo(padL, y); c.lineTo(W - padR, y); c.stroke();
+    c.textAlign = "right"; c.fillText(Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(1), padL - 4 * k, y + 4 * k);
+    if (right.length) { c.textAlign = "left"; c.fillText((r0 + (r1 - r0) * g / 4).toFixed(0), W - padR + 4 * k, y + 4 * k); }
+  }
+  c.textAlign = "center";
+  const step = T > 60000 ? 10000 : T > 20000 ? 5000 : 2000;
+  for (let t = 0; t <= T; t += step) c.fillText((t / 1000) + " s", X(t), H - 3 * k);
+  // linhas
+  series.forEach(s => {
+    const a = D.num[s.key]; if (!a) return;
+    const Y = s.right ? YR : YL;
+    c.strokeStyle = s.color; c.lineWidth = 1.6 * k; c.beginPath(); let st = false;
+    for (let i = 0; i < D.n; i++) {
+      if (isNaN(a[i])) { st = false; continue; }
+      if (!st) { c.moveTo(X(D.t[i]), Y(a[i])); st = true; } else c.lineTo(X(D.t[i]), Y(a[i]));
+    }
+    c.stroke();
+  });
+  // cursor
+  c.strokeStyle = "#e6e9f2"; c.lineWidth = k; c.beginPath(); c.moveTo(X(cur), padT); c.lineTo(X(cur), H - padB); c.stroke();
+  cv._map = { padL, padR, W };
+}
+
+function seekFromChart(ev) {
+  const cv = ev.currentTarget, r = cv.getBoundingClientRect(), k = window.devicePixelRatio || 1;
+  const m = cv._map; if (!m) return;
+  const px = (ev.clientX - r.left) * k;
+  cur = Math.max(0, Math.min(T, ((px - m.padL) / (m.W - m.padL - m.padR)) * T));
+  draw();
+}
+["cSh", "cTu", "cBa"].forEach(id => {
+  const cv = $(id); let down = false;
+  cv.addEventListener("pointerdown", e => { down = true; cv.setPointerCapture(e.pointerId); seekFromChart(e); });
+  cv.addEventListener("pointermove", e => { if (down) seekFromChart(e); });
+  cv.addEventListener("pointerup", () => down = false);
+});
+
+// ---------- painel de valores ----------
+const SHOW = [
+  ["pose_x", "x (pol)", 1], ["pose_y", "y (pol)", 1], ["pose_h", "heading (°)", 1],
+  ["turret_deg", "turret (°)", 1], ["turret_alvo", "turret alvo (°)", 1], ["ll_tx", "Limelight tx", 2],
+  ["sh_alvo", "shooter alvo", 0], ["sh_vel", "shooter medido", 0], ["dist_hive", "dist. hive (pol)", 1],
+  ["hood", "hood (0–1)", 2], ["bateria", "bateria (V)", 2], ["bolas", "bolas", 0], ["loop_ms", "loop (ms)", 1],
+];
+function strAt(col, i) { return D.str[col] ? D.str[col][i] : null; }
+function updatePanel() {
+  const i = idxAt(cur), vals = $("vals"); let html = "";
+  for (const [k, label, d] of SHOW) {
+    if (!D.num[k]) continue;
+    const v = D.num[k][i];
+    html += `<div><span>${label}</span><span>${isNaN(v) ? "—" : v.toFixed(d)}</span></div>`;
+  }
+  const sh = D.num.sh_alvo && D.num.sh_vel ? D.num.sh_alvo[i] - D.num.sh_vel[i] : NaN;
+  if (!isNaN(sh) && D.num.rt_on && D.num.rt_on[i]) html += `<div><span>erro shooter</span><span>${sh.toFixed(0)}</span></div>`;
+  vals.innerHTML = html;
+
+  const chip = (txt, cls) => `<span class="chip ${cls}">${txt}</span>`;
+  let c = "";
+  const flag = (k, txt) => { if (D.num[k]) c += chip(txt, D.num[k][i] > 0.5 ? "on" : ""); };
+  flag("rt_on", "shooter"); flag("gate", "gate aberto"); flag("hold", "hold"); flag("fieldcentric", "field centric");
+  const est = strAt("track_estado", i); if (est) c += chip("turret: " + est, est === "TRACK" ? "on" : "");
+  const vs = strAt("vis_status", i); if (vs) c += chip("visão: " + vs, vs === "OK" ? "on" : "warn");
+  $("chips").innerHTML = c;
+  $("clock").textContent = (cur / 1000).toFixed(2) + " s";
+  $("scrub").value = Math.round(cur / T * 1000);
+}
+
+function draw() {
+  if (!D) return;
+  drawField();
+  drawChart($("cSh"), [{ key: "sh_alvo", color: "#ffb347" }, { key: "sh_vel", color: "#4da3ff" }], { shade: "rt_on" });
+  drawChart($("cTu"), [{ key: "turret_alvo", color: "#ffb347" }, { key: "turret_deg", color: "#4da3ff" }]);
+  drawChart($("cBa"), [{ key: "bateria", color: "#4ade80" }, { key: "loop_ms", color: "#f87171", right: true }]);
+  updatePanel();
+}
+
+// ---------- reprodução ----------
+function tick(now) {
+  if (playing) {
+    cur += (now - lastFrame) * parseFloat($("speed").value);
+    if (cur >= T) { cur = T; playing = false; $("play").textContent = "▶ Play"; }
+    draw();
+  }
+  lastFrame = now; requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+$("play").onclick = () => {
+  if (!D) return;
+  if (cur >= T) cur = 0;
+  playing = !playing; $("play").textContent = playing ? "⏸ Pausa" : "▶ Play";
+};
+$("scrub").oninput = e => { cur = e.target.value / 1000 * T; draw(); };
+["oOdo", "oPose", "oCorr", "oFlip"].forEach(id => $(id).onchange = draw);
+window.addEventListener("keydown", e => {
+  if (!D) return;
+  if (e.code === "Space") { e.preventDefault(); $("play").click(); }
+  if (e.code === "ArrowLeft") { cur = Math.max(0, cur - 200); draw(); }
+  if (e.code === "ArrowRight") { cur = Math.min(T, cur + 200); draw(); }
+});
+
+// ---------- arquivo ----------
+function readFile(f) {
+  if (!f) return;
+  f.text().then(t => { try { load(t, f.name); } catch (err) { $("info").textContent = "Erro: " + err.message; } });
+}
+$("file").onchange = e => readFile(e.target.files[0]);
+const drop = $("drop");
+["dragover", "dragenter"].forEach(ev => window.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => window.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+window.addEventListener("drop", e => readFile(e.dataTransfer.files[0]));
+</script>
+</body>
+</html>

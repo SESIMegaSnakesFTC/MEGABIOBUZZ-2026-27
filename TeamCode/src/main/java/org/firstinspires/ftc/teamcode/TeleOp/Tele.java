@@ -19,6 +19,8 @@ import org.firstinspires.ftc.teamcode.Mech.MainMech.Feeder;
 import org.firstinspires.ftc.teamcode.Mech.MainMech.FieldCentric;
 import org.firstinspires.ftc.teamcode.Mech.MainMech.LimeLight;
 import org.firstinspires.ftc.teamcode.Mech.Led.RGB_Indicator;
+import org.firstinspires.ftc.teamcode.Mech.LogRow;
+import org.firstinspires.ftc.teamcode.Mech.MatchLogger;
 import org.firstinspires.ftc.teamcode.Mech.MainMech.MidTake;
 import org.firstinspires.ftc.teamcode.Mech.MainMech.Shooter;
 import org.firstinspires.ftc.teamcode.Mech.Servos.GateServo;
@@ -69,6 +71,7 @@ public class Tele extends LinearOpMode {
     Color_Sensor sensor = new Color_Sensor();
     LimeLight limeLight = new LimeLight();
     VisionPoseCorrector vision;
+    MatchLogger log = new MatchLogger();   // CSV para replay/replay.html
     HiveTracking hive;
     Shooter shooter;
     double InitialshooterVel = 10;
@@ -171,6 +174,7 @@ public class Tele extends LinearOpMode {
         limeLight.TurnON(red, hive.isSideUp());
         lastRaw = Math.toDegrees(follower.pose().heading());
         vision.reset();
+        log.open("tele");
         while(opModeIsActive()){
 
 
@@ -310,7 +314,8 @@ public class Tele extends LinearOpMode {
             // gate so com o shooter no alvo (tra va aberto ate desligar); 3 s = abre mesmo assim
             if (!RT_ON) noAlvo = false;
             else if (shooter.atSpeed(alvoRpm, 60)) noAlvo = true;
-            gateServo.ShooterIsWorking(RT_ON && (noAlvo || gateTime.milliseconds() > 3000));
+            boolean gateAberto = RT_ON && (noAlvo || gateTime.milliseconds() > 3000);
+            gateServo.ShooterIsWorking(gateAberto);
 
             //BALL's COUNTER
 
@@ -327,6 +332,14 @@ public class Tele extends LinearOpMode {
             Flower();
 
 
+
+            // LOG: uma linha por loop (odo = Pinpoint antes da Limelight; pose = depois da correcao)
+            LogRow.put(log, cur, fx, fy, raw, vision, turret, tracker, Track, shooter, alvoRpm, distHive,
+                    hoodAim.getHoodFraction(), v, RT_ON, gateAberto, red);
+            log.put("hold", Hold);
+            log.put("fieldcentric", Mode);
+            log.put("bolas", Quant);
+            log.commit();
 
             telemetry.addData("Mode", Mode ? "FieldCentric" : "Normal");
             telemetry.addData("Holding", Hold);
@@ -345,6 +358,7 @@ public class Tele extends LinearOpMode {
 
 
         }
+        log.close();
         limeLight.TurnOFF();
         turret.enabled = false;
         turret.manualPower = 0;

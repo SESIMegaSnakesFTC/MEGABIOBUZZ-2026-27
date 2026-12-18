@@ -63,6 +63,15 @@ Compilado, não testado no robô. Zero do encoder do hood = posição quando o h
 - TeleOp única "Tele" (classe `RedTele`, 2026-12-09) para as duas alianças: aliança/pose/turret do autônomo (`StoragePosition`); sem autônomo, no init gamepad1 X = azul, B = vermelho e pose padrão `RED_DOWN`/`BLUE_DOWN`. Dpad esquerdo = park da aliança. Field centric: frente fixa em 90° (`FieldCentric.setForward`), não o heading em que o auto terminou. Init+Stop não apaga o `StoragePosition`; ao fim de partida real apaga pose/aliança e guarda o ângulo da turret. `BlueTele`, `FinalTeleOp` e `RedTeleTurret` estão `@Disabled`.
 - Pendente: `HiveTracking.TURRET_OFFSET_X_IN` (24,8 cm) não bate com o CAD (eixo ~6 cm atrás do centro geométrico); medir eixo → ponto de tracking do Pinpoint. `.fmap`: tags 30–33 em y=78,9 in vs `TAG_POS` 83,7 in.
 
+## Replay de partida (2026-12-18, branch local `replay-logger`, base `Regional`)
+- `Mech/MatchLogger.java`: grava CSV em `/sdcard/FIRST/logs/match_AAAAMMDD_HHMMSS_<tag>.csv`. API: `open(tag)`, `put(chave, valor)`, `commit()` (1 linha por loop), `close()`. Colunas = chaves do primeiro `commit()` + `loop_ms` (tempo entre dois `commit()`, automático). Nunca lança exceção: se o arquivo falhar, desliga.
+- `Mech/LogRow.java`: colunas comuns (pose Pinpoint `odo_*` e corrigida `pose_*`, visão, turret, shooter em ticks/s, hood, distância, bateria, rt_on, gate, aliança). TeleOp e autônomos chamam `LogRow.put(...)` antes de `log.commit()`, então o formato é igual.
+- `TeleOp/Tele.java`: abre o log antes do loop, chama `LogRow.put` + colunas extras (`hold`, `fieldcentric`, `bolas`) no fim de cada loop e fecha ao sair. Arquivo `..._tele.csv`.
+- Autônomos Ivy ativos (`RED`, `REDFlower`, `SOLO_RED`, `INTERMEDIARE_RED`, `BLUE`, `BLUEFlower`, `SOLO_BLUE`, `INTERMEDIATE_BLUE`): `log.open("auto_" + nome da classe)` no `start()`, `LogRow.put` + `log.commit()` no fim do `updateMech()`, `log.close()` no `stop()`. `INTERMEDIARE_REDoficial` (`@Disabled`) ficou sem log. Autônomo novo: copiar esses 3 pontos.
+- `replay/replay.html`: página sem dependências. Abre o CSV (arrastar ou botão) e mostra campo 144x144, rastros, correções da Limelight, gráficos do shooter/turret/bateria e linha do tempo. `replay/exemplo.csv` é dado sintético para testar a página.
+- Como usar: puxar o CSV do Control Hub (Device Explorer do Android Studio ou `adb pull /sdcard/FIRST/logs/`) e abrir no `replay.html`.
+- Não compilado no Android Studio e não testado no robô. Sentido da turret no campo (heading + ângulo) é suposição: tem checkbox para inverter.
+
 ## Pendências e riscos
 - `AutoPath` ainda tem o `HoldPosition` antigo e o path sem heading em `main` (`Autonomo/pedro/AutoPath.java`) e `Test`. Só a `Regional` foi corrigida.
 - A distância mudou com a correção de radianos. Pontos da `ValuesToShoot` medidos antes podem precisar de nova calibração. A maioria das entradas ainda é `NaN` (não medida).

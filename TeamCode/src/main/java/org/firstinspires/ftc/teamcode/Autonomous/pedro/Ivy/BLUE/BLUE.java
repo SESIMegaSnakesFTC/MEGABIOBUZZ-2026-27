@@ -9,6 +9,8 @@ import com.pedropathing.ivy.Scheduler;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import org.firstinspires.ftc.teamcode.Autonomous.pedro.AutoPathAuto;
 import org.firstinspires.ftc.teamcode.Autonomous.pedro.AutoRoute;
+import org.firstinspires.ftc.teamcode.Mech.LogRow;
+import org.firstinspires.ftc.teamcode.Mech.MatchLogger;
 import org.firstinspires.ftc.teamcode.Mech.StoragePosition;
 import org.firstinspires.ftc.teamcode.Mech.ValuesToShoot;
 import com.pedropathing.revhub.localizers.PinpointLocalizer;
@@ -101,6 +103,7 @@ public class BLUE extends OpMode {
     private final ElapsedTime corrTimer = new ElapsedTime();
     private double motorPotence = 0;
     private double targetHood = Double.NaN;
+    private final MatchLogger log = new MatchLogger();   // CSV para replay/replay.html
     private long lastMsVolt = 0;
 
     //THE MOST POWERFULLY ClASS
@@ -161,6 +164,7 @@ public class BLUE extends OpMode {
     public void start(){
         tracker.reset();
         vision.reset();
+        log.open("auto_" + getClass().getSimpleName());
         sensor.ResetBallCounter();
         Leftramp.Position(false);   // rampa sempre fechada
         Rightramp.Position(false);
@@ -200,6 +204,7 @@ public class BLUE extends OpMode {
 
     @Override
     public void stop(){
+        log.close();
         CloseArmFlower();
         StoragePosition.LastPose = follower.pose();// taking the final position for teleop
         StoragePosition.alliance = alliance;
@@ -352,6 +357,11 @@ public class BLUE extends OpMode {
         Flower();
         // Contador de bolas -> cor do indicador
         indicator.setColorBasedInNumber(sensor.CountBall(false, 35, 75, 2));
+
+        // LOG: uma linha por loop (odo = Pinpoint antes da Limelight; pose = depois da correcao)
+        LogRow.put(log, pose, x, y, head, vision, turret, tracker, Tracking, shooter, motorPotence, distance,
+                targetHood, voltage, Shooting, gateOpen(), red);
+        log.commit();
     }
 
     private void Flower(){
